@@ -1,9 +1,43 @@
 import { runCommand } from '../core/runner.ts';
+import { parse } from 'yaml';
 
 export interface ParameterReport {
   node: string;
   parameters: Record<string, string>;
-  raw: string;
+}
+
+const SECRET_NAME = /password|secret|token|credential|(?:api|private)[_-]?key/i;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function redact(name: string, value: unknown): unknown {
+  if (SECRET_NAME.test(name)) return '<redacted>';
+  if (Array.isArray(value)) return value.map((item) => redact('', item));
+  if (isRecord(value)) {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, redact(key, item)]));
+  }
+  return value;
+}
+
+function parseParameters(stdout: string, node: string): Record<string, string> {
+  try {
+    const payload: unknown = parse(stdout, { schema: 'core', maxAliasCount: 0 });
+    const nodePath = node.startsWith('/') ? node : `/${node}`;
+    const entry = isRecord(payload) ? (payload[node] ?? payload[nodePath]) : undefined;
+    if (isRecord(entry) && isRecord(entry.ros__parameters)) {
+      return Object.fromEntries(
+        Object.entries(entry.ros__parameters).map(([name, value]) => {
+          const safe = redact(name, value);
+          return [name, typeof safe === 'string' ? safe : JSON.stringify(safe)];
+        }),
+      );
+    }
+  } catch {
+    // Parser errors can contain the source line, including parameter values.
+  }
+  throw new Error('The ROS parameter dump did not contain a valid parameter mapping.');
 }
 
 export async function inspectParameters(
@@ -16,18 +50,21 @@ export async function inspectParameters(
     signal,
     timeoutMs: 10000,
     maxBytes: 50_000,
+  }).catch(() => {
+    throw new Error(
+      signal?.aborted
+        ? 'ROS parameter inspection was cancelled.'
+        : 'Unable to start ROS parameter inspection.',
+    );
   });
-  if (run.code !== 0) throw new Error(run.stderr || `Unable to inspect parameters for ${node}`);
-  const parameters: Record<string, string> = {};
-  for (const line of run.stdout.split(/\r?\n/)) {
-    const match = line.match(/^\s{4,}([^:#][^:]*):\s*(.*)$/);
-    if (match) parameters[match[1].trim()] = mask(match[1].trim(), match[2].trim());
-  }
-  return { node, parameters, raw: run.stdout };
-}
-
-function mask(name: string, value: string): string {
-  return /password|secret|token|credential|api[_-]?key/i.test(name) ? '<redacted>' : value;
+  if (run.cancelled) throw new Error('ROS parameter inspection was cancelled.');
+  if (run.timedOut || run.stdioHeldOpen) throw new Error('ROS parameter inspection timed out.');
+  if (run.truncated) throw new Error('The ROS parameter dump exceeded the output limit.');
+  if (run.code !== 0)
+    throw new Error(
+      'ROS parameter inspection failed. Check that ROS 2 is available and the node is running.',
+    );
+  return { node, parameters: parseParameters(run.stdout, node) };
 }
 
 export function diffParameters(left: Record<string, string>, right: Record<string, string>) {

@@ -1,4 +1,5 @@
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
+import { resolve } from 'node:path';
 import { Type } from 'typebox';
 import { failure, result } from '../core/result.ts';
 import { diagnoseTf } from '../runtime/tf.ts';
@@ -192,37 +193,61 @@ export function registerRuntimeInspectTools(pi: ExtensionAPI): void {
       'Analyze a ROS or colcon log file, summarize errors/warnings, and collapse repeated lines.',
     promptSnippet: 'Analyze ROS 2 logs and find repeated errors',
     parameters: Type.Object({ path: Type.String() }),
-    async execute(_id, params, _signal, _update, ctx) {
+    async execute(_id, params, signal, _update, ctx) {
       const started = Date.now();
       try {
-        const data = await analyzeLog(params.path);
+        const data = await analyzeLog(resolve(ctx.cwd, params.path), signal);
         return text(
           result(ctx.cwd, started, {
-            ok: data.errors.length === 0,
-            summary: `${data.lines} log line(s), ${data.errors.length} error(s), ${data.warnings.length} warning(s), ${data.testFailures.length} failing test line(s).`,
+            ok: !data.truncated && data.errors.length === 0 && data.testFailures.length === 0,
+            truncated: data.truncated,
+            summary: `Analyzed ${data.lines} log line(s) and sampled ${data.errors.length} error(s), ${data.warnings.length} warning(s), and ${data.testFailures.length} failing test line(s).`,
             data,
             evidence: [
               { kind: 'log_summary', path: params.path },
               ...data.testFailures.map((line) => ({ kind: 'test_failure', message: line })),
             ],
-            warnings: data.warnings.length
-              ? [
-                  {
-                    code: 'LOG_WARNINGS',
-                    message: `${data.warnings.length} warning line(s) found.`,
-                    severity: 'warning' as const,
-                  },
-                ]
-              : [],
-            errors: data.testFailures.length
-              ? [
-                  {
-                    code: 'TEST_FAILURE',
-                    message: `${data.testFailures.length} failing test line(s) detected.`,
-                    severity: 'error' as const,
-                  },
-                ]
-              : [],
+            warnings: [
+              ...(data.truncated
+                ? [
+                    {
+                      code: 'LOG_TRUNCATED',
+                      message:
+                        'The log exceeded an analysis limit. Use a smaller log segment for complete results.',
+                      severity: 'warning' as const,
+                    },
+                  ]
+                : []),
+              ...(data.warnings.length
+                ? [
+                    {
+                      code: 'LOG_WARNINGS',
+                      message: `Sampled ${data.warnings.length} warning line(s).`,
+                      severity: 'warning' as const,
+                    },
+                  ]
+                : []),
+            ],
+            errors: [
+              ...(data.errors.length
+                ? [
+                    {
+                      code: 'LOG_ERRORS',
+                      message: `Sampled ${data.errors.length} error line(s).`,
+                      severity: 'error' as const,
+                    },
+                  ]
+                : []),
+              ...(data.testFailures.length
+                ? [
+                    {
+                      code: 'TEST_FAILURE',
+                      message: `Sampled ${data.testFailures.length} failing test line(s).`,
+                      severity: 'error' as const,
+                    },
+                  ]
+                : []),
+            ],
             suggestions: [],
           }),
         );
@@ -231,8 +256,12 @@ export function registerRuntimeInspectTools(pi: ExtensionAPI): void {
           failure(
             ctx.cwd,
             started,
-            error instanceof Error ? error.message : String(error),
-            'OUTPUT_PARSE_FAILED',
+            signal?.aborted
+              ? 'ROS log analysis was cancelled.'
+              : error instanceof Error
+                ? error.message
+                : String(error),
+            signal?.aborted ? 'COMMAND_CANCELLED' : 'OUTPUT_PARSE_FAILED',
           ),
         );
       }

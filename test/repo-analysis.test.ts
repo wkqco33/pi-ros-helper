@@ -276,6 +276,19 @@ test('analyzeLog keeps warnings out of the error list', async () => {
   );
 });
 
+test('analyzeLog bounds input and line previews and observes cancellation', async () => {
+  const longLine = '[ERROR] ' + 'a'.repeat(3_000);
+  await withFixture({ 'large.log': (longLine + '\n').repeat(3_000) }, async (dir) => {
+    const path = join(dir, 'large.log');
+    const summary = await analyzeLog(path);
+    assert.equal(summary.truncated, true);
+    assert.ok(summary.lines > 0 && summary.lines < 3_000);
+    assert.equal(summary.errors.length, 50);
+    assert.ok(summary.errors[0].length < longLine.length);
+    await assert.rejects(analyzeLog(path, AbortSignal.abort()), { name: 'AbortError' });
+  });
+});
+
 test('test framework failure lines are classified as errors', () => {
   assert.equal(
     classifyLogLine('1/1 Test #25: test_rate_limiter ................***Failed    0.17 sec'),

@@ -1,6 +1,7 @@
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { Type } from 'typebox';
 import { basename } from 'node:path';
+import { collectGitChanges } from '../core/git.ts';
 import { runCommand } from '../core/runner.ts';
 import { failure, result } from '../core/result.ts';
 import { inspectWorkspace } from '../workspace/inspect.ts';
@@ -64,18 +65,22 @@ export function registerBuildTools(pi: ExtensionAPI): void {
       changedPaths: Type.Optional(Type.Array(Type.String(), { maxItems: 500 })),
       testTargets: Type.Array(Type.String(), { minItems: 1, maxItems: 500 }),
     }),
-    async execute(_id, params, _signal, _update, ctx) {
+    async execute(_id, params, signal, _update, ctx) {
       const started = Date.now();
       let changedPaths = params.changedPaths ?? [];
-      const commands = [];
-      if (!changedPaths.length) {
-        const diff = await runCommand('git', ['diff', '--name-only'], {
-          cwd: ctx.cwd,
-          timeoutMs: 10_000,
-          maxBytes: 50_000,
-        });
-        changedPaths = diff.stdout.split(/\r?\n/).filter(Boolean);
-        commands.push({ executable: 'git', args: ['diff', '--name-only'], cwd: ctx.cwd });
+      const source = params.changedPaths === undefined ? 'git' : 'argument';
+      if (params.changedPaths === undefined) {
+        const discovered = await collectGitChanges(ctx.cwd, signal);
+        if (!discovered.ok)
+          return text(
+            failure(
+              ctx.cwd,
+              started,
+              `Unable to collect Git changes (${discovered.reason}). Supply changedPaths explicitly or retry.`,
+              'GIT_CHANGES_UNAVAILABLE',
+            ),
+          );
+        changedPaths = discovered.paths;
       }
       const selected = selectTests(changedPaths, params.testTargets);
       return text(
@@ -85,7 +90,9 @@ export function registerBuildTools(pi: ExtensionAPI): void {
             ? `Selected ${selected.length} focused test target(s).`
             : 'No test target matched the changed paths; run the package test set or inspect dependencies.',
           data: { changedPaths, selected, availableTargets: params.testTargets },
-          evidence: [{ kind: 'test_selection', changedPathCount: changedPaths.length, selected }],
+          evidence: [
+            { kind: 'test_selection', changedPathCount: changedPaths.length, selected, source },
+          ],
           warnings: selected.length
             ? []
             : [
@@ -97,7 +104,6 @@ export function registerBuildTools(pi: ExtensionAPI): void {
               ],
           errors: [],
           suggestions: [],
-          commands,
         }),
       );
     },

@@ -1,5 +1,7 @@
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
+import { resolve } from 'node:path';
 import { Type } from 'typebox';
+import { collectGitChanges } from '../core/git.ts';
 import { failure, result } from '../core/result.ts';
 import { runCommand } from '../core/runner.ts';
 import { inspectWorkspace } from '../workspace/inspect.ts';
@@ -27,16 +29,21 @@ export function registerValidationTools(pi: ExtensionAPI): void {
         }),
       ),
     }),
-    async execute(_id, params, _signal, _update, ctx) {
+    async execute(_id, params, signal, _update, ctx) {
       const started = Date.now();
       let changedPaths = params.changedPaths ?? [];
-      if (!changedPaths.length) {
-        const diff = await runCommand('git', ['diff', '--name-only', 'HEAD'], {
-          cwd: params.path ?? ctx.cwd,
-          timeoutMs: 10_000,
-          maxBytes: 50_000,
-        });
-        changedPaths = diff.stdout.split(/\r?\n/).filter(Boolean);
+      if (params.changedPaths === undefined) {
+        const discovered = await collectGitChanges(resolve(ctx.cwd, params.path ?? '.'), signal);
+        if (!discovered.ok)
+          return text(
+            failure(
+              ctx.cwd,
+              started,
+              `Unable to collect Git changes (${discovered.reason}). Supply changedPaths explicitly or retry.`,
+              'GIT_CHANGES_UNAVAILABLE',
+            ),
+          );
+        changedPaths = discovered.paths;
       }
       const data = checkTdd(changedPaths, params.testChangedPaths ?? changedPaths);
       return text(

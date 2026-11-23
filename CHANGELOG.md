@@ -4,6 +4,14 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-23
+
+### Fixed
+
+- `ros_param_inspect`는 YAML을 파싱해 중첩된 민감값도 가립니다. 민감값을 포함할 수 있는 원본 `raw` 필드를 제거했습니다.
+- `ros_log_analyze`는 작업 디렉터리 기준으로 로그를 읽고 입력 크기와 행 길이를 제한합니다. 제한에 도달하면 `truncated`를 표시합니다.
+- TDD 체크포인트와 테스트 선별에 staged·unstaged·untracked 파일을 반영하며, Git 조회가 실패하면 검증 근거 부족으로 처리합니다.
+
 ## [0.1.14] - 2026-09-21
 
 ### Fixed

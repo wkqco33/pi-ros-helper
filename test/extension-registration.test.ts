@@ -1,5 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTransport, type RunResult } from 'pi-helper-core';
 import register from '../extensions/index.ts';
 
 interface RegisteredTool {
@@ -27,6 +31,70 @@ function loadExtension(): { tools: Map<string, RegisteredTool>; commands: string
   } as unknown as Parameters<typeof register>[0]);
   return { tools, commands };
 }
+
+test('parameter inspection redacts values across the full tool response', async () => {
+  let run: Partial<RunResult> = {
+    stdout: `/demo:
+  ros__parameters:
+    port: 8080
+    apiToken: plain-test-credential
+    auth:
+      password: nested-test-credential
+    profiles:
+      - account: demo
+        private_key: |-
+          multiline-test-credential
+`,
+  };
+  setTransport({
+    id: 'test-ros',
+    mapCwd: (cwd) => cwd,
+    async exec() {
+      return {
+        code: 0,
+        stdout: '',
+        stderr: '',
+        durationMs: 1,
+        cancelled: false,
+        timedOut: false,
+        truncated: false,
+        ...run,
+      };
+    },
+  });
+  try {
+    const tool = loadExtension().tools.get('ros_param_inspect');
+    assert.ok(tool);
+    const call = async () =>
+      tool.execute('param', { node: '/demo' }, undefined, undefined, { cwd: process.cwd() });
+    const success = JSON.stringify(await call());
+    assert.doesNotMatch(success, /test-credential|"raw"/);
+    assert.match(success, /8080/);
+    assert.match(success, /<redacted>/);
+
+    run = { code: 1, stderr: 'stderr-test-credential' };
+    assert.doesNotMatch(JSON.stringify(await call()), /test-credential/);
+
+    run = { stdout: '/demo: [\n  invalid-yaml-test-credential' };
+    const invalid = JSON.stringify(await call());
+    assert.doesNotMatch(invalid, /test-credential/);
+    assert.match(invalid, /valid parameter mapping/);
+  } finally {
+    setTransport(null);
+  }
+});
+
+test('TDD checkpoint cannot pass when Git changes are unavailable', async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'ros-tdd-'));
+  try {
+    const tool = loadExtension().tools.get('ros_tdd_checkpoint');
+    assert.ok(tool);
+    const response = await tool.execute('tdd', {}, undefined, undefined, { cwd });
+    assert.match(JSON.stringify(response), /GIT_CHANGES_UNAVAILABLE/);
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+});
 
 test('extension registers its core tools without a ROS install', () => {
   const { tools, commands } = loadExtension();
