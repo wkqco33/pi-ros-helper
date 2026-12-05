@@ -4,6 +4,8 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-05
+
 ### Added
 
 - 상태를 바꾸는 도구(`ros_lifecycle_transition`, `ros_service_call`, `ros_action_goal`, `ros_topic_publish`, `ros_package_scaffold`)에 미리보기 우선·재시도 금지 `promptGuidelines`를 추가했습니다.
