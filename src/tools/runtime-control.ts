@@ -1,8 +1,8 @@
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { Type } from 'typebox';
-import { failure, result } from '../core/result.ts';
+import { result } from '../core/result.ts';
 import { runCommand } from '../core/runner.ts';
-import { runConfirmedControl } from '../runtime/control.ts';
+import { previewPayload, runControlFlow } from './control-flow.ts';
 import { isHighRiskTopic } from '../core/safety.ts';
 import { text } from './common.ts';
 
@@ -23,70 +23,25 @@ export function registerRuntimeControlTools(pi: ExtensionAPI): void {
       execute: Type.Optional(Type.Boolean()),
     }),
     async execute(_id, params, signal, _update, ctx) {
-      const started = Date.now();
-      const command = {
-        executable: 'ros2',
-        args: ['lifecycle', 'set', params.node, params.transition],
-        cwd: ctx.cwd,
-      };
-      if (!params.execute)
-        return text(
-          result(ctx.cwd, started, {
-            ok: false,
-            summary: 'Lifecycle transition preview generated; no transition was made.',
-            evidence: [{ kind: 'command_preview', ...command }],
-            warnings: [
-              {
-                code: 'CONTROL_PREVIEW',
-                message: 'Lifecycle transitions change node runtime state.',
-                severity: 'warning' as const,
-              },
-            ],
-            errors: [],
-            suggestions: [],
-            commands: [command],
-          }),
-        );
-      if (
-        !ctx.hasUI ||
-        !(await ctx.ui.confirm(
-          'Confirm lifecycle transition',
-          `${params.node} → ${params.transition}`,
-        ))
-      )
-        return text(
-          failure(
-            ctx.cwd,
-            started,
-            'Lifecycle transition cancelled or requires interactive confirmation.',
-            'UNSAFE_OPERATION_DENIED',
-            { commands: [command] },
-          ),
-        );
-      const run = await runConfirmedControl(command, signal);
       return text(
-        result(ctx.cwd, started, {
-          ok: run.code === 0,
-          summary:
-            run.code === 0 ? 'Lifecycle transition completed.' : 'Lifecycle transition failed.',
-          data: { stdout: run.stdout, stderr: run.stderr },
-          evidence: [
-            { kind: 'lifecycle_transition', node: params.node, transition: params.transition },
-          ],
-          warnings: [],
-          errors:
-            run.code === 0
-              ? []
-              : [
-                  {
-                    code: 'LIFECYCLE_FAILED',
-                    message: run.stderr || 'Lifecycle transition failed.',
-                    severity: 'error' as const,
-                  },
-                ],
-          suggestions: [],
-          commands: [command],
-          truncated: run.truncated,
+        await runControlFlow(ctx, params.execute, signal, {
+          args: ['lifecycle', 'set', params.node, params.transition],
+          previewSummary: 'Lifecycle transition preview generated; no transition was made.',
+          previewWarning: {
+            code: 'CONTROL_PREVIEW',
+            message: 'Lifecycle transitions change node runtime state.',
+          },
+          evidenceKind: 'lifecycle_transition',
+          evidence: { node: params.node, transition: params.transition },
+          confirmTitle: 'Confirm lifecycle transition',
+          confirmBody: `${params.node} → ${params.transition}`,
+          noUiMessage: 'Lifecycle transition cancelled or requires interactive confirmation.',
+          cancelledMessage: 'Lifecycle transition cancelled or requires interactive confirmation.',
+          successSummary: 'Lifecycle transition completed.',
+          failureSummary: 'Lifecycle transition failed.',
+          failureCode: 'LIFECYCLE_FAILED',
+          timeoutMs: 15000,
+          maxBytes: 50_000,
         }),
       );
     },
@@ -109,64 +64,25 @@ export function registerRuntimeControlTools(pi: ExtensionAPI): void {
       execute: Type.Optional(Type.Boolean()),
     }),
     async execute(_id, params, signal, _update, ctx) {
-      const started = Date.now();
-      const command = {
-        executable: 'ros2',
-        args: ['service', 'call', params.service, params.type, params.request],
-        cwd: ctx.cwd,
-      };
-      if (!params.execute)
-        return text(
-          result(ctx.cwd, started, {
-            ok: false,
-            summary: 'Service call preview generated; no call was made.',
-            evidence: [{ kind: 'command_preview', ...command }],
-            warnings: [
-              {
-                code: 'CONTROL_PREVIEW',
-                message: 'A service call may change robot state.',
-                severity: 'warning' as const,
-              },
-            ],
-            errors: [],
-            suggestions: [],
-            commands: [command],
-          }),
-        );
-      if (
-        !ctx.hasUI ||
-        !(await ctx.ui.confirm('Confirm ROS service call', `${params.service} (${params.type})`))
-      )
-        return text(
-          failure(
-            ctx.cwd,
-            started,
-            'Service call cancelled or requires interactive confirmation.',
-            'UNSAFE_OPERATION_DENIED',
-            { commands: [command] },
-          ),
-        );
-      const run = await runConfirmedControl(command, signal);
       return text(
-        result(ctx.cwd, started, {
-          ok: run.code === 0,
-          summary: run.code === 0 ? 'Service call completed.' : 'Service call failed.',
-          data: { stdout: run.stdout, stderr: run.stderr },
-          evidence: [{ kind: 'service_call', service: params.service }],
-          warnings: [],
-          errors:
-            run.code === 0
-              ? []
-              : [
-                  {
-                    code: 'SERVICE_CALL_FAILED',
-                    message: run.stderr || 'Service call failed.',
-                    severity: 'error' as const,
-                  },
-                ],
-          suggestions: [],
-          commands: [command],
-          truncated: run.truncated,
+        await runControlFlow(ctx, params.execute, signal, {
+          args: ['service', 'call', params.service, params.type, params.request],
+          previewSummary: 'Service call preview generated; no call was made.',
+          previewWarning: {
+            code: 'CONTROL_PREVIEW',
+            message: 'A service call may change robot state.',
+          },
+          evidenceKind: 'service_call',
+          evidence: { service: params.service },
+          confirmTitle: 'Confirm ROS service call',
+          confirmBody: `${params.service} (${params.type})\n${previewPayload('request', params.request)}`,
+          noUiMessage: 'Service call cancelled or requires interactive confirmation.',
+          cancelledMessage: 'Service call cancelled or requires interactive confirmation.',
+          successSummary: 'Service call completed.',
+          failureSummary: 'Service call failed.',
+          failureCode: 'SERVICE_CALL_FAILED',
+          timeoutMs: 15000,
+          maxBytes: 50_000,
         }),
       );
     },
@@ -176,77 +92,43 @@ export function registerRuntimeControlTools(pi: ExtensionAPI): void {
     name: 'ros_action_goal',
     label: 'ROS Action Goal',
     description:
-      'Preview or execute one ROS 2 action goal. Execution requires explicit opt-in and interactive confirmation.',
+      'Preview or execute one ROS 2 action goal. Execution requires explicit opt-in and interactive confirmation. The client is stopped at timeoutSeconds, but the goal may keep running on the action server.',
     promptSnippet: 'Preview or confirm one ROS 2 action goal',
     promptGuidelines: [
       'Use ros_action_goal with execute false first; an action goal can move hardware and execution needs interactive confirmation.',
       'Never retry ros_action_goal after a cancelled or denied confirmation; ask the user instead.',
+      'After an ACTION_GOAL_TIMEOUT the goal may still be running; check the action server before sending another goal.',
     ],
     parameters: Type.Object({
       action: Type.String(),
       type: Type.String(),
       goal: Type.String(),
       execute: Type.Optional(Type.Boolean()),
+      timeoutSeconds: Type.Optional(Type.Integer({ minimum: 1, maximum: 120 })),
     }),
     async execute(_id, params, signal, _update, ctx) {
-      const started = Date.now();
-      const command = {
-        executable: 'ros2',
-        args: ['action', 'send_goal', params.action, params.type, params.goal],
-        cwd: ctx.cwd,
-      };
-      if (!params.execute)
-        return text(
-          result(ctx.cwd, started, {
-            ok: false,
-            summary: 'Action goal preview generated; no goal was sent.',
-            evidence: [{ kind: 'command_preview', ...command }],
-            warnings: [
-              {
-                code: 'CONTROL_PREVIEW',
-                message: 'An action goal may move hardware or run for an extended time.',
-                severity: 'warning' as const,
-              },
-            ],
-            errors: [],
-            suggestions: [],
-            commands: [command],
-          }),
-        );
-      if (
-        !ctx.hasUI ||
-        !(await ctx.ui.confirm('Confirm ROS action goal', `${params.action} (${params.type})`))
-      )
-        return text(
-          failure(
-            ctx.cwd,
-            started,
-            'Action goal cancelled or requires interactive confirmation.',
-            'UNSAFE_OPERATION_DENIED',
-            { commands: [command] },
-          ),
-        );
-      const run = await runConfirmedControl(command, signal);
       return text(
-        result(ctx.cwd, started, {
-          ok: run.code === 0,
-          summary: run.code === 0 ? 'Action goal completed.' : 'Action goal failed.',
-          data: { stdout: run.stdout, stderr: run.stderr },
-          evidence: [{ kind: 'action_goal', action: params.action }],
-          warnings: [],
-          errors:
-            run.code === 0
-              ? []
-              : [
-                  {
-                    code: 'ACTION_GOAL_FAILED',
-                    message: run.stderr || 'Action goal failed.',
-                    severity: 'error' as const,
-                  },
-                ],
-          suggestions: [],
-          commands: [command],
-          truncated: run.truncated,
+        await runControlFlow(ctx, params.execute, signal, {
+          args: ['action', 'send_goal', params.action, params.type, params.goal],
+          previewSummary: 'Action goal preview generated; no goal was sent.',
+          previewWarning: {
+            code: 'CONTROL_PREVIEW',
+            message: 'An action goal may move hardware or run for an extended time.',
+          },
+          evidenceKind: 'action_goal',
+          evidence: { action: params.action },
+          confirmTitle: 'Confirm ROS action goal',
+          confirmBody: `${params.action} (${params.type})\n${previewPayload('goal', params.goal)}`,
+          noUiMessage: 'Action goal cancelled or requires interactive confirmation.',
+          cancelledMessage: 'Action goal cancelled or requires interactive confirmation.',
+          successSummary: 'Action goal completed.',
+          failureSummary: 'Action goal failed.',
+          failureCode: 'ACTION_GOAL_FAILED',
+          timeoutCode: 'ACTION_GOAL_TIMEOUT',
+          timeoutWarning:
+            'The ros2 client was stopped by the timeout, but the goal may still be running on the action server.',
+          timeoutMs: (params.timeoutSeconds ?? 15) * 1000,
+          maxBytes: 50_000,
         }),
       );
     },
@@ -327,86 +209,34 @@ export function registerRuntimeControlTools(pi: ExtensionAPI): void {
       execute: Type.Optional(Type.Boolean()),
     }),
     async execute(_id, params, signal, _update, ctx) {
-      const started = Date.now();
-      const command = {
-        executable: 'ros2',
-        args: ['topic', 'pub', '--once', params.topic, params.type, params.message],
-        cwd: ctx.cwd,
-      };
-      if (!params.execute)
-        return text(
-          result(ctx.cwd, started, {
-            ok: false,
-            summary: 'Publish command preview generated; no message was sent.',
-            evidence: [
-              { kind: 'command_preview', ...command, highRisk: isHighRiskTopic(params.topic) },
-            ],
-            warnings: [
-              {
-                code: 'ACTUATION_PREVIEW',
-                message: 'Publishing can affect a running robot.',
-                severity: 'warning' as const,
-              },
-            ],
-            errors: [],
-            suggestions: [
-              {
-                message: 'Set execute=true only after reviewing topic, type, and payload.',
-                confidence: 'high',
-              },
-            ],
-            commands: [command],
-          }),
-        );
-      if (!ctx.hasUI)
-        return text(
-          failure(
-            ctx.cwd,
-            started,
-            'Interactive confirmation is required for topic publishing.',
-            'UNSAFE_OPERATION_DENIED',
-            { commands: [command] },
-          ),
-        );
-      const confirmed = await ctx.ui.confirm(
-        'Confirm ROS topic publish',
-        `${params.topic} (${params.type})\nOne message will be published. This may affect hardware.`,
-      );
-      if (!confirmed)
-        return text(
-          failure(ctx.cwd, started, 'Topic publish cancelled by user.', 'UNSAFE_OPERATION_DENIED', {
-            commands: [command],
-          }),
-        );
-      const run = await runCommand(command.executable, command.args, {
-        cwd: ctx.cwd,
-        signal,
-        timeoutMs: 10000,
-        maxBytes: 10000,
-      });
+      const highRisk = isHighRiskTopic(params.topic);
       return text(
-        result(ctx.cwd, started, {
-          ok: run.code === 0,
-          summary:
-            run.code === 0 ? 'One ROS topic message was published.' : 'ROS topic publish failed.',
-          data: { stdout: run.stdout, stderr: run.stderr },
-          evidence: [
-            { kind: 'topic_publish', topic: params.topic, highRisk: isHighRiskTopic(params.topic) },
+        await runControlFlow(ctx, params.execute, signal, {
+          args: ['topic', 'pub', '--once', params.topic, params.type, params.message],
+          previewSummary: 'Publish command preview generated; no message was sent.',
+          previewWarning: {
+            code: 'ACTUATION_PREVIEW',
+            message: 'Publishing can affect a running robot.',
+          },
+          previewSuggestions: [
+            {
+              message: 'Set execute=true only after reviewing topic, type, and payload.',
+              confidence: 'high',
+            },
           ],
-          warnings: [],
-          errors:
-            run.code === 0
-              ? []
-              : [
-                  {
-                    code: 'PUBLISH_FAILED',
-                    message: run.stderr || 'Publish command failed.',
-                    severity: 'error' as const,
-                  },
-                ],
-          suggestions: [],
-          commands: [command],
-          truncated: run.truncated,
+          evidenceKind: 'topic_publish',
+          evidence: { topic: params.topic, highRisk },
+          confirmTitle: highRisk
+            ? 'Confirm ROS topic publish (ACTUATION TOPIC)'
+            : 'Confirm ROS topic publish',
+          confirmBody: `${params.topic} (${params.type})\n${previewPayload('message', params.message)}\nOne message will be published. This may affect hardware.${highRisk ? '\nThis topic looks like it drives hardware.' : ''}`,
+          noUiMessage: 'Interactive confirmation is required for topic publishing.',
+          cancelledMessage: 'Topic publish cancelled by user.',
+          successSummary: 'One ROS topic message was published.',
+          failureSummary: 'ROS topic publish failed.',
+          failureCode: 'PUBLISH_FAILED',
+          timeoutMs: 10000,
+          maxBytes: 10000,
         }),
       );
     },
