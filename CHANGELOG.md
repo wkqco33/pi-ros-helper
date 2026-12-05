@@ -4,6 +4,8 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-05
+
 ### Fixed
 
 - `ros_tf_diagnose`는 종료 코드 대신 `tf2_echo`가 출력한 변환(`Translation:`)으로 가용성을 판정합니다. 타임아웃 kill 후 `code`가 null이라 항상 unavailable로 보고하던 문제를 고쳤습니다.
