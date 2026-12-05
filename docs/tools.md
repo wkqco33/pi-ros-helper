@@ -6,7 +6,7 @@ The extension registers **34 tools**.
 
 ## `ros_action_goal`
 
-Preview or execute one ROS 2 action goal. Execution requires explicit opt-in and interactive confirmation.
+Preview or execute one ROS 2 action goal. Execution requires explicit opt-in and interactive confirmation. The client is stopped at timeoutSeconds, but the goal may keep running on the action server.
 
 - Label: ROS Action Goal
 - Prompt snippet: Preview or confirm one ROS 2 action goal
@@ -15,6 +15,7 @@ Prompt guidelines:
 
 - Use ros_action_goal with execute false first; an action goal can move hardware and execution needs interactive confirmation.
 - Never retry ros_action_goal after a cancelled or denied confirmation; ask the user instead.
+- After an ACTION_GOAL_TIMEOUT the goal may still be running; check the action server before sending another goal.
 
 Parameters:
 
@@ -38,6 +39,11 @@ Parameters:
     },
     "execute": {
       "type": "boolean"
+    },
+    "timeoutSeconds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 120
     }
   }
 }
@@ -320,7 +326,20 @@ Parameters:
         }
       }
     },
-    "current": {}
+    "current": {},
+    "mode": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "subset"
+        },
+        {
+          "type": "string",
+          "const": "exact"
+        }
+      ],
+      "description": "subset (default): fail only on missing resources. exact: also fail on unexpected resources, ignoring ROS infrastructure (/rosout, /parameter_events, parameter services)."
+    }
   }
 }
 ```

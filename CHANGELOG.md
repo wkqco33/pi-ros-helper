@@ -4,6 +4,21 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- `ros_tf_diagnose`는 종료 코드 대신 `tf2_echo`가 출력한 변환(`Translation:`)으로 가용성을 판정합니다. 타임아웃 kill 후 `code`가 null이라 항상 unavailable로 보고하던 문제를 고쳤습니다.
+- `ros_bag_inspect`는 실제 `ros2 bag info`의 파이프 구분 토픽 줄(`Topic: … | Type: … | Count: …`)과 `Messages:` 레이블을 읽습니다. 기존 YAML 형식은 대체 경로로 남깁니다. 메시지 수 0은 unknown이 아닌 0으로 보고합니다.
+- `ros_test`/`ros_validation_bundle`은 `packages`로 선택한 `build/<pkg>`만, 이번 실행 중에 기록된 JUnit만 읽습니다. 결과가 없으면 `NO_FRESH_TEST_RESULTS` 경고를 냅니다.
+- 런타임 도구는 `ros2`를 시작하지 못하면 `ROS_NOT_INSTALLED`와 `setup.bash` 소싱 제안을 반환합니다.
+- `ros_graph_diff`/`ros_graph_assert`는 잘못된 스냅샷 입력을 `INVALID_ARGUMENT`로 거부합니다.
+
+### Changed
+
+- **출력 계약:** `ros_graph_assert`에 `mode`(`subset` 기본, `exact`)를 추가했습니다. `subset`은 누락만 실패로 보고하고, `exact`는 `/rosout`, `/parameter_events`, 파라미터 서비스를 제외하고 예상 밖 리소스도 실패로 봅니다. 서비스 누락·예상 밖 evidence를 추가했습니다.
+- 확인창에 service request, action goal, publish message(최대 500자)를 표시하고, 고위험 토픽은 제목과 본문에 표시합니다.
+- `ros_action_goal`에 `timeoutSeconds`(기본 15, 최대 120)를 추가했습니다. 타임아웃은 `ACTION_GOAL_TIMEOUT`과 "goal이 서버에서 계속 실행 중일 수 있음" 경고로 구분합니다.
+- 상태 변경 도구 4종의 미리보기·확인·실행 흐름을 `src/tools/control-flow.ts`로 합쳤습니다. 미리보기·확인 동작은 같습니다. 단, 타임아웃·취소 시 오류 코드가 `LIFECYCLE_FAILED`/`SERVICE_CALL_FAILED`/`PUBLISH_FAILED` 대신 `COMMAND_TIMEOUT`/`COMMAND_CANCELLED`로 구분됩니다(`ok`는 그대로 false).
+
 ## [0.3.0] - 2026-12-05
 
 ### Added
