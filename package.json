@@ -32,10 +32,12 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test test/*.test.ts",
     "test:coverage": "tsx --test --experimental-test-coverage test/*.test.ts",
-    "format": "prettier --write \"extensions/**/*.ts\" \"src/**/*.ts\" \"test/**/*.ts\"",
-    "format:check": "prettier --check \"extensions/**/*.ts\" \"src/**/*.ts\" \"test/**/*.ts\"",
+    "docs": "tsx scripts/generate-tools-doc.ts",
+    "docs:check": "tsx scripts/check-docs.ts",
+    "format": "prettier --write \"extensions/**/*.ts\" \"src/**/*.ts\" \"test/**/*.ts\" \"scripts/**/*.ts\"",
+    "format:check": "prettier --check \"extensions/**/*.ts\" \"src/**/*.ts\" \"test/**/*.ts\" \"scripts/**/*.ts\"",
     "pack-check": "npm pack --dry-run",
-    "check": "npm test && npm run typecheck && npm run format:check && npm run pack-check"
+    "check": "npm test && npm run typecheck && npm run format:check && npm run docs:check && npm run pack-check"
   },
   "pi": {
     "extensions": [
@@ -61,7 +63,7 @@
     "typescript": "^7.0.2"
   },
   "dependencies": {
-    "pi-helper-core": "^0.1.5",
+    "pi-helper-core": "^0.1.7",
     "yaml": "^2.9.0"
   }
 }

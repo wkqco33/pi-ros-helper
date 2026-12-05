@@ -63,6 +63,9 @@ export function registerGenerateTools(pi: ExtensionAPI): void {
     description:
       'Write a reviewed ROS 2 package scaffold to a selected directory. Requires explicit confirmation and never overwrites existing files.',
     promptSnippet: 'Create a confirmed ROS 2 package scaffold',
+    promptGuidelines: [
+      'Run ros_package_scaffold_preview first and only call ros_package_scaffold after reviewing it; the scaffold never overwrites existing files.',
+    ],
     parameters: Type.Object({
       packageName: Type.String(),
       nodeName: Type.String(),

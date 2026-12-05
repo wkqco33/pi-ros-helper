@@ -4,6 +4,17 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- 상태를 바꾸는 도구(`ros_lifecycle_transition`, `ros_service_call`, `ros_action_goal`, `ros_topic_publish`, `ros_package_scaffold`)에 미리보기 우선·재시도 금지 `promptGuidelines`를 추가했습니다.
+- `docs/tools.md` 생성(`npm run docs`)과 최신성 검사(`npm run docs:check`)를 `check`에 포함했습니다.
+
+### Changed
+
+- `pi-helper-core`를 `^0.1.7`로 올리고, 로컬에 복사돼 있던 Git 변경 수집 shim과 `text`/`messageOf`/`readTextIfExists`/버전 읽기 구현을 core에서 가져옵니다.
+- 명령 미리보기(`ros_build`, `ros_test`, 제어 도구)는 아무것도 실행하지 않으므로 `ok: false`를 반환합니다.
+- 위험 토픽 판정에 `joint_trajectory`, `servo`, `gripper`, `*_controller/commands|reference`를 추가했습니다.
+
 ## [0.2.0] - 2026-11-23
 
 ### Fixed

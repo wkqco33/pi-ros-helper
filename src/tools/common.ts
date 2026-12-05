@@ -1,4 +1,1 @@
-export const text = (value: unknown) => ({
-  content: [{ type: 'text' as const, text: JSON.stringify(value, null, 2) }],
-  details: value,
-});
+export { toolText as text } from 'pi-helper-core';

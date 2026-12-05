@@ -144,7 +144,7 @@ export function registerBuildTools(pi: ExtensionAPI): void {
       if (!params.execute)
         return text(
           result(ctx.cwd, started, {
-            ok: true,
+            ok: false,
             summary: 'Test command preview generated; no command was executed.',
             evidence: [{ kind: 'command_preview', ...command }],
             warnings: [],
@@ -327,7 +327,7 @@ export function registerBuildTools(pi: ExtensionAPI): void {
       if (!params.execute)
         return text(
           result(ctx.cwd, started, {
-            ok: true,
+            ok: false,
             summary: 'Build command preview generated; no command was executed.',
             evidence: [{ kind: 'command_preview', ...command }],
             warnings: [],

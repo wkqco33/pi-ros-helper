@@ -13,6 +13,10 @@ export function registerRuntimeControlTools(pi: ExtensionAPI): void {
     description:
       'Preview or execute one lifecycle transition. Requires explicit opt-in and interactive confirmation.',
     promptSnippet: 'Preview or confirm one ROS 2 lifecycle transition',
+    promptGuidelines: [
+      'Use ros_lifecycle_transition with execute false first; a transition changes node runtime state and execution needs interactive confirmation.',
+      'Never retry ros_lifecycle_transition after a cancelled or denied confirmation; ask the user instead.',
+    ],
     parameters: Type.Object({
       node: Type.String(),
       transition: Type.String(),
@@ -28,7 +32,7 @@ export function registerRuntimeControlTools(pi: ExtensionAPI): void {
       if (!params.execute)
         return text(
           result(ctx.cwd, started, {
-            ok: true,
+            ok: false,
             summary: 'Lifecycle transition preview generated; no transition was made.',
             evidence: [{ kind: 'command_preview', ...command }],
             warnings: [
@@ -94,6 +98,10 @@ export function registerRuntimeControlTools(pi: ExtensionAPI): void {
     description:
       'Preview or execute one ROS 2 service call. Execution requires explicit opt-in and interactive confirmation.',
     promptSnippet: 'Preview or confirm one ROS 2 service call',
+    promptGuidelines: [
+      'Use ros_service_call with execute false first; a service call may change robot state and execution needs interactive confirmation.',
+      'Never retry ros_service_call after a cancelled or denied confirmation; ask the user instead.',
+    ],
     parameters: Type.Object({
       service: Type.String(),
       type: Type.String(),
@@ -110,7 +118,7 @@ export function registerRuntimeControlTools(pi: ExtensionAPI): void {
       if (!params.execute)
         return text(
           result(ctx.cwd, started, {
-            ok: true,
+            ok: false,
             summary: 'Service call preview generated; no call was made.',
             evidence: [{ kind: 'command_preview', ...command }],
             warnings: [
@@ -170,6 +178,10 @@ export function registerRuntimeControlTools(pi: ExtensionAPI): void {
     description:
       'Preview or execute one ROS 2 action goal. Execution requires explicit opt-in and interactive confirmation.',
     promptSnippet: 'Preview or confirm one ROS 2 action goal',
+    promptGuidelines: [
+      'Use ros_action_goal with execute false first; an action goal can move hardware and execution needs interactive confirmation.',
+      'Never retry ros_action_goal after a cancelled or denied confirmation; ask the user instead.',
+    ],
     parameters: Type.Object({
       action: Type.String(),
       type: Type.String(),
@@ -186,7 +198,7 @@ export function registerRuntimeControlTools(pi: ExtensionAPI): void {
       if (!params.execute)
         return text(
           result(ctx.cwd, started, {
-            ok: true,
+            ok: false,
             summary: 'Action goal preview generated; no goal was sent.',
             evidence: [{ kind: 'command_preview', ...command }],
             warnings: [
@@ -245,6 +257,9 @@ export function registerRuntimeControlTools(pi: ExtensionAPI): void {
     label: 'ROS Topic Sample',
     description: 'Capture one bounded sample from a ROS 2 topic. Never starts an unbounded echo.',
     promptSnippet: 'Capture a bounded ROS 2 topic sample',
+    promptGuidelines: [
+      'Use ros_topic_sample for a short bounded capture; it only reads and never publishes.',
+    ],
     parameters: Type.Object({
       topic: Type.String(),
       timeoutSeconds: Type.Optional(Type.Integer({ minimum: 1, maximum: 30 })),
@@ -301,6 +316,10 @@ export function registerRuntimeControlTools(pi: ExtensionAPI): void {
     description:
       'Preview or perform one bounded ROS 2 topic publish. Requires explicit execute=true and interactive confirmation; repeated publishing is not supported.',
     promptSnippet: 'Preview or explicitly confirm one ROS 2 topic publish',
+    promptGuidelines: [
+      'Use ros_topic_publish with execute false first; publishing to actuation topics (cmd_vel, motors, joint commands) can move the robot and needs interactive confirmation.',
+      'Never retry ros_topic_publish after a cancelled or denied confirmation; ask the user instead.',
+    ],
     parameters: Type.Object({
       topic: Type.String(),
       type: Type.String(),
@@ -317,7 +336,7 @@ export function registerRuntimeControlTools(pi: ExtensionAPI): void {
       if (!params.execute)
         return text(
           result(ctx.cwd, started, {
-            ok: true,
+            ok: false,
             summary: 'Publish command preview generated; no message was sent.',
             evidence: [
               { kind: 'command_preview', ...command, highRisk: isHighRiskTopic(params.topic) },
