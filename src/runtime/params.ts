@@ -1,4 +1,5 @@
 import { runCommand } from '../core/runner.ts';
+import { assertRosStarted } from '../core/ros-missing.ts';
 import { parse } from 'yaml';
 
 export interface ParameterReport {
@@ -58,6 +59,7 @@ export async function inspectParameters(
     );
   });
   if (run.cancelled) throw new Error('ROS parameter inspection was cancelled.');
+  assertRosStarted(run);
   if (run.timedOut || run.stdioHeldOpen) throw new Error('ROS parameter inspection timed out.');
   if (run.truncated) throw new Error('The ROS parameter dump exceeded the output limit.');
   if (run.code !== 0)

@@ -14,16 +14,41 @@ function difference(expected: string[], actual: string[]): string[] {
   return expected.filter((item) => !actual.includes(item));
 }
 
-export function assertGraph(expected: GraphShape, actual: GraphShape): GraphAssertion {
+/**
+ * Resources every ROS 2 graph carries regardless of the application: the
+ * logging/parameter topics and the per-node parameter services. `exact` mode
+ * ignores them so they are not reported as unexpected.
+ */
+const INFRASTRUCTURE = [
+  /^\/rosout$/,
+  /^\/parameter_events$/,
+  /\/(?:describe_parameters|get_parameter_types|get_parameters|list_parameters|set_parameters|set_parameters_atomically)$/,
+  /\/get_type_description$/,
+];
+const isInfrastructure = (name: string): boolean => INFRASTRUCTURE.some((p) => p.test(name));
+
+export type AssertMode = 'subset' | 'exact';
+
+/**
+ * `exact` fails on missing and unexpected resources (infrastructure excluded);
+ * `subset` fails only when an expected resource is missing.
+ */
+export function assertGraph(
+  expected: GraphShape,
+  actual: GraphShape,
+  mode: AssertMode = 'exact',
+): GraphAssertion {
   const missing = {
     nodes: difference(expected.nodes, actual.nodes),
     topics: difference(expected.topics, actual.topics),
     services: difference(expected.services, actual.services),
   };
+  const extra = (want: string[], have: string[]) =>
+    mode === 'exact' ? difference(have, want).filter((name) => !isInfrastructure(name)) : [];
   const unexpected = {
-    nodes: difference(actual.nodes, expected.nodes),
-    topics: difference(actual.topics, expected.topics),
-    services: difference(actual.services, expected.services),
+    nodes: extra(expected.nodes, actual.nodes),
+    topics: extra(expected.topics, actual.topics),
+    services: extra(expected.services, actual.services),
   };
   return {
     ok:

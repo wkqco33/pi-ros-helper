@@ -52,3 +52,17 @@ test('TDD checkpoint detects source changes without test changes', () => {
   assert.equal(report.ok, false);
   assert.ok(report.reasons.some((reason) => /test/i.test(reason)));
 });
+
+test('graph assertion subset mode ignores extras and exact mode ignores ROS infrastructure', () => {
+  const expected = { nodes: ['/gateway'], topics: ['/scan'], services: [] };
+  const actual = {
+    nodes: ['/gateway'],
+    topics: ['/scan', '/rosout', '/parameter_events'],
+    services: ['/gateway/get_parameters', '/gateway/set_parameters'],
+  };
+  assert.equal(assertGraph(expected, actual, 'exact').ok, true);
+  const extra = { ...actual, topics: [...actual.topics, '/debug'] };
+  assert.deepEqual(assertGraph(expected, extra, 'exact').unexpected.topics, ['/debug']);
+  assert.equal(assertGraph(expected, extra, 'subset').ok, true);
+  assert.equal(assertGraph({ ...expected, nodes: ['/gone'] }, actual, 'subset').ok, false);
+});

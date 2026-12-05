@@ -1,4 +1,5 @@
 import { runCommand } from '../core/runner.ts';
+import { assertRosStarted } from '../core/ros-missing.ts';
 
 export interface EndpointQos {
   node?: string;
@@ -62,6 +63,7 @@ export async function inspectQos(
     timeoutMs: 5000,
     maxBytes: 50_000,
   });
+  assertRosStarted(run);
   if (run.code !== 0) throw new Error(run.stderr || `Unable to inspect topic ${topic}`);
   const publishers = endpointBlocks(run.stdout, 'Publisher count:');
   const subscribers = endpointBlocks(run.stdout, 'Subscription count:');

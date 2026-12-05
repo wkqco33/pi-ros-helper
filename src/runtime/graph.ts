@@ -1,4 +1,5 @@
 import { runCommand } from '../core/runner.ts';
+import { assertRosStarted } from '../core/ros-missing.ts';
 
 export interface GraphSnapshot {
   nodes: string[];
@@ -26,6 +27,7 @@ export async function snapshotGraph(cwd: string, signal?: AbortSignal): Promise<
     }),
     runCommand('ros2', ['service', 'list'], { cwd, signal, timeoutMs: 5000, maxBytes: 100_000 }),
   ]);
+  assertRosStarted(nodes, topics, services);
   const parsedTopics = lines(topics.stdout).map((line) => {
     const match = line.match(/^(\S+)\s+\[([^\]]+)\]/);
     return { name: match?.[1] ?? line, types: match?.[2]?.split(/,\s*/) ?? [] };
@@ -63,3 +65,31 @@ export function diffGraphs(previous: GraphSnapshot, current: GraphSnapshot) {
     },
   };
 }
+
+const isStringArray = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === 'string');
+
+/** Validate a caller-supplied snapshot so a malformed one fails as bad input. */
+export function parseGraphSnapshot(value: unknown, label = 'snapshot'): GraphSnapshot {
+  const snap = value as Partial<GraphSnapshot> | null;
+  const topicsOk =
+    Array.isArray(snap?.topics) &&
+    snap.topics.every(
+      (topic) =>
+        typeof topic?.name === 'string' &&
+        (topic.types === undefined || isStringArray(topic.types)),
+    );
+  if (
+    !snap ||
+    typeof snap !== 'object' ||
+    !isStringArray(snap.nodes) ||
+    !topicsOk ||
+    !isStringArray(snap.services)
+  )
+    throw new InvalidGraphSnapshotError(
+      `Invalid ${label}: expected { nodes: string[], topics: { name: string }[], services: string[] }.`,
+    );
+  return snap as GraphSnapshot;
+}
+
+export class InvalidGraphSnapshotError extends Error {}

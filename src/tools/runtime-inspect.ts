@@ -2,12 +2,18 @@ import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { resolve } from 'node:path';
 import { Type } from 'typebox';
 import { failure, result } from '../core/result.ts';
+import { runtimeFailure } from './errors.ts';
 import { diagnoseTf } from '../runtime/tf.ts';
 import { inspectParameters, diffParameters } from '../runtime/params.ts';
 import { validateParameterContract } from '../runtime/parameter-contract.ts';
 import { analyzeLog } from '../runtime/logs.ts';
 import { inspectQos } from '../runtime/qos.ts';
-import { snapshotGraph, diffGraphs, type GraphSnapshot } from '../runtime/graph.ts';
+import {
+  snapshotGraph,
+  diffGraphs,
+  parseGraphSnapshot,
+  InvalidGraphSnapshotError,
+} from '../runtime/graph.ts';
 import { assertGraph } from '../runtime/graph-assert.ts';
 import { text } from './common.ts';
 
@@ -51,14 +57,7 @@ export function registerRuntimeInspectTools(pi: ExtensionAPI): void {
           }),
         );
       } catch (error) {
-        return text(
-          failure(
-            ctx.cwd,
-            started,
-            error instanceof Error ? error.message : String(error),
-            'GRAPH_UNAVAILABLE',
-          ),
-        );
+        return text(runtimeFailure(ctx.cwd, started, error, 'GRAPH_UNAVAILABLE'));
       }
     },
   });
@@ -85,14 +84,7 @@ export function registerRuntimeInspectTools(pi: ExtensionAPI): void {
           }),
         );
       } catch (error) {
-        return text(
-          failure(
-            ctx.cwd,
-            started,
-            error instanceof Error ? error.message : String(error),
-            'GRAPH_UNAVAILABLE',
-          ),
-        );
+        return text(runtimeFailure(ctx.cwd, started, error, 'GRAPH_UNAVAILABLE'));
       }
     },
   });
@@ -308,14 +300,7 @@ export function registerRuntimeInspectTools(pi: ExtensionAPI): void {
           }),
         );
       } catch (error) {
-        return text(
-          failure(
-            ctx.cwd,
-            started,
-            error instanceof Error ? error.message : String(error),
-            'GRAPH_UNAVAILABLE',
-          ),
-        );
+        return text(runtimeFailure(ctx.cwd, started, error, 'GRAPH_UNAVAILABLE'));
       }
     },
   });
@@ -353,14 +338,7 @@ export function registerRuntimeInspectTools(pi: ExtensionAPI): void {
           }),
         );
       } catch (error) {
-        return text(
-          failure(
-            ctx.cwd,
-            started,
-            error instanceof Error ? error.message : String(error),
-            'GRAPH_UNAVAILABLE',
-          ),
-        );
+        return text(runtimeFailure(ctx.cwd, started, error, 'GRAPH_UNAVAILABLE'));
       }
     },
   });
@@ -375,9 +353,11 @@ export function registerRuntimeInspectTools(pi: ExtensionAPI): void {
     async execute(_id, params, signal, _update, ctx) {
       const started = Date.now();
       try {
-        const previous = params.previous as GraphSnapshot;
+        const previous = parseGraphSnapshot(params.previous, 'previous snapshot');
         const current =
-          (params.current as GraphSnapshot | undefined) ?? (await snapshotGraph(ctx.cwd, signal));
+          params.current === undefined
+            ? await snapshotGraph(ctx.cwd, signal)
+            : parseGraphSnapshot(params.current, 'current snapshot');
         const data = diffGraphs(previous, current);
         return text(
           result(ctx.cwd, started, {
@@ -392,11 +372,11 @@ export function registerRuntimeInspectTools(pi: ExtensionAPI): void {
         );
       } catch (error) {
         return text(
-          failure(
+          runtimeFailure(
             ctx.cwd,
             started,
-            error instanceof Error ? error.message : String(error),
-            'INVALID_ARGUMENT',
+            error,
+            error instanceof InvalidGraphSnapshotError ? 'INVALID_ARGUMENT' : 'GRAPH_UNAVAILABLE',
           ),
         );
       }
@@ -416,18 +396,26 @@ export function registerRuntimeInspectTools(pi: ExtensionAPI): void {
         services: Type.Array(Type.String()),
       }),
       current: Type.Optional(Type.Unknown()),
+      mode: Type.Optional(
+        Type.Union([Type.Literal('subset'), Type.Literal('exact')], {
+          description:
+            'subset (default): fail only on missing resources. exact: also fail on unexpected resources, ignoring ROS infrastructure (/rosout, /parameter_events, parameter services).',
+        }),
+      ),
     }),
     async execute(_id, params, signal, _update, ctx) {
       const started = Date.now();
       try {
         const current =
-          (params.current as GraphSnapshot | undefined) ?? (await snapshotGraph(ctx.cwd, signal));
+          params.current === undefined
+            ? await snapshotGraph(ctx.cwd, signal)
+            : parseGraphSnapshot(params.current, 'current snapshot');
         const shape = {
           nodes: current.nodes,
           topics: current.topics.map((topic) => topic.name),
           services: current.services,
         };
-        const data = assertGraph(params.expected, shape);
+        const data = assertGraph(params.expected, shape, params.mode ?? 'subset');
         return text(
           result(ctx.cwd, started, {
             ok: data.ok,
@@ -440,6 +428,8 @@ export function registerRuntimeInspectTools(pi: ExtensionAPI): void {
               ...data.missing.topics.map((name) => ({ kind: 'missing_topic', name })),
               ...data.unexpected.nodes.map((name) => ({ kind: 'unexpected_node', name })),
               ...data.unexpected.topics.map((name) => ({ kind: 'unexpected_topic', name })),
+              ...data.missing.services.map((name) => ({ kind: 'missing_service', name })),
+              ...data.unexpected.services.map((name) => ({ kind: 'unexpected_service', name })),
             ],
             warnings: [],
             errors: data.ok
@@ -464,11 +454,11 @@ export function registerRuntimeInspectTools(pi: ExtensionAPI): void {
         );
       } catch (error) {
         return text(
-          failure(
+          runtimeFailure(
             ctx.cwd,
             started,
-            error instanceof Error ? error.message : String(error),
-            'GRAPH_UNAVAILABLE',
+            error,
+            error instanceof InvalidGraphSnapshotError ? 'INVALID_ARGUMENT' : 'GRAPH_UNAVAILABLE',
           ),
         );
       }
