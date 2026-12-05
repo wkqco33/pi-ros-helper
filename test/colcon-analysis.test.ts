@@ -188,3 +188,22 @@ test('build warning summary is capped and ordered by frequency', () => {
   assert.equal(warnings[0]?.file, '/ws/src/hot.cpp');
   assert.equal(warnings[0]?.count, 2);
 });
+
+test('readTestResults scopes to selected packages and ignores results older than the run', async () => {
+  const dir = await fixture({
+    'build/pkg_a/test_results/pkg_a/test_a.gtest.xml': CTEST_XML.replace('test_bounded_queue', 'a'),
+    'build/pkg_b/test_results/pkg_b/test_b.gtest.xml': CTEST_XML.replace('test_bounded_queue', 'b'),
+  });
+  try {
+    const onlyA = await readTestResults(dir, undefined, { packages: ['pkg_a'] });
+    assert.deepEqual(
+      onlyA.map((item) => item.suite),
+      ['a'],
+    );
+    const future = Date.now() + 60_000;
+    assert.deepEqual(await readTestResults(dir, undefined, { since: future }), []);
+    assert.equal((await readTestResults(dir, undefined, { since: Date.now() - 60_000 })).length, 2);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

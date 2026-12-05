@@ -223,7 +223,10 @@ export function registerValidationTools(pi: ExtensionAPI): void {
           signal,
           timeoutMs,
         });
-        testResults = await readTestResults(workspace.root, params.testTargets);
+        testResults = await readTestResults(workspace.root, params.testTargets, {
+          packages: params.packages,
+          since: started,
+        });
       }
       const testTotals = summarizeTestResults(testResults);
       const testOk =
@@ -274,15 +277,27 @@ export function registerValidationTools(pi: ExtensionAPI): void {
             ...buildFailures.map((item) => ({ kind: item.kind, message: item.message })),
             ...failedTests.map((message) => ({ kind: 'test_failure', message })),
           ],
-          warnings: stale
-            ? [
-                {
-                  code: 'STALE_TEST_ARTIFACTS',
-                  message: 'Test artifacts are older than current sources.',
-                  severity: 'warning' as const,
-                },
-              ]
-            : [],
+          warnings: [
+            ...(stale
+              ? [
+                  {
+                    code: 'STALE_TEST_ARTIFACTS',
+                    message: 'Test artifacts are older than current sources.',
+                    severity: 'warning' as const,
+                  },
+                ]
+              : []),
+            ...(buildOk && testResults.length === 0 && !testRun.timedOut && !testRun.cancelled
+              ? [
+                  {
+                    code: 'NO_FRESH_TEST_RESULTS',
+                    message:
+                      'No JUnit results were written during this run; a pass here is not evidence that tests ran.',
+                    severity: 'warning' as const,
+                  },
+                ]
+              : []),
+          ],
           errors: validation.ok
             ? []
             : [

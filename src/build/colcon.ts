@@ -243,7 +243,22 @@ export function summarizeTestResults(results: TestResult[]): TestTotals {
   );
 }
 
-async function collectXml(dir: string, output: TestResult[], targets?: string[]): Promise<void> {
+export interface TestResultScope {
+  /** Restrict to `build/<package>` directories; omitted means every package. */
+  packages?: string[];
+  /** Ignore XML last written before this epoch-ms time (results of earlier runs). */
+  since?: number;
+}
+
+// Filesystems round mtimes (ext4 ns, FAT 2 s); tolerate a little skew.
+const MTIME_SLACK_MS = 2000;
+
+async function collectXml(
+  dir: string,
+  output: TestResult[],
+  targets: string[] | undefined,
+  since: number | undefined,
+): Promise<void> {
   let entries;
   try {
     entries = await readdir(dir, { withFileTypes: true });
@@ -252,8 +267,11 @@ async function collectXml(dir: string, output: TestResult[], targets?: string[])
   }
   for (const entry of entries) {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) await collectXml(path, output, targets);
-    else if (entry.name.endsWith('.xml') && (await stat(path)).isFile()) {
+    if (entry.isDirectory()) await collectXml(path, output, targets, since);
+    else if (entry.name.endsWith('.xml')) {
+      const info = await stat(path);
+      if (!info.isFile()) continue;
+      if (since !== undefined && info.mtimeMs < since - MTIME_SLACK_MS) continue;
       const binary = binaryName(entry.name);
       if (targets?.length && !targets.includes(binary)) continue;
       const xml = await readFile(path, 'utf8');
@@ -266,10 +284,11 @@ async function collectXml(dir: string, output: TestResult[], targets?: string[])
 export async function readTestResults(
   workspace: string,
   targets?: string[],
+  scope: TestResultScope = {},
 ): Promise<TestResult[]> {
   const output: TestResult[] = [];
-  await collectXml(join(workspace, 'build'), output, targets);
+  const build = join(workspace, 'build');
+  const roots = scope.packages?.length ? scope.packages.map((pkg) => join(build, pkg)) : [build];
+  for (const root of roots) await collectXml(root, output, targets, scope.since);
   return output;
 }
-
-export { runCommand };

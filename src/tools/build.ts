@@ -162,7 +162,10 @@ export function registerBuildTools(pi: ExtensionAPI): void {
       });
       const output = `${run.stdout}\n${run.stderr}`;
       const failures = classifyColconOutput(output);
-      const testResults = await readTestResults(workspace.root, params.testTargets);
+      const testResults = await readTestResults(workspace.root, params.testTargets, {
+        packages: params.packages,
+        since: started,
+      });
       const totals = summarizeTestResults(testResults);
       const failingTests = testResults.flatMap((item) =>
         item.cases.map((entry) => ({
@@ -231,6 +234,16 @@ export function registerBuildTools(pi: ExtensionAPI): void {
                   {
                     code: 'OUTPUT_TRUNCATED',
                     message: 'Test output was truncated.',
+                    severity: 'warning' as const,
+                  },
+                ]
+              : []),
+            ...(testResults.length === 0 && !run.timedOut && !run.cancelled
+              ? [
+                  {
+                    code: 'NO_FRESH_TEST_RESULTS',
+                    message:
+                      'No JUnit results were written during this run; a pass here is not evidence that tests ran.',
                     severity: 'warning' as const,
                   },
                 ]
