@@ -1,4 +1,4 @@
-import { runCommand } from '../core/runner.ts';
+import { runRosCommand } from '../core/ros-runner.ts';
 import { assertRosStarted } from '../core/ros-missing.ts';
 import { parse } from 'yaml';
 
@@ -46,7 +46,7 @@ export async function inspectParameters(
   node: string,
   signal?: AbortSignal,
 ): Promise<ParameterReport> {
-  const run = await runCommand('ros2', ['param', 'dump', node], {
+  const run = await runRosCommand('ros2', ['param', 'dump', node], {
     cwd,
     signal,
     timeoutMs: 10000,

@@ -2,7 +2,7 @@ import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { Type } from 'typebox';
 import { basename } from 'node:path';
 import { collectGitChanges } from '../core/git.ts';
-import { runCommand } from '../core/runner.ts';
+import { runRosCommand } from '../core/ros-runner.ts';
 import { failure, result } from '../core/result.ts';
 import { inspectWorkspace } from '../workspace/inspect.ts';
 import {
@@ -14,7 +14,7 @@ import {
 import { diagnoseColconFailure } from '../build/failure.ts';
 import { ctestRegex, selectTests } from '../build/selection.ts';
 import { detectStaleTestArtifacts } from '../build/staleness.ts';
-import { text } from './common.ts';
+import { tailOutput, text } from './common.ts';
 
 export function registerBuildTools(pi: ExtensionAPI): void {
   pi.registerTool({
@@ -155,7 +155,7 @@ export function registerBuildTools(pi: ExtensionAPI): void {
             commands: [command],
           }),
         );
-      const run = await runCommand(command.executable, command.args, {
+      const run = await runRosCommand(command.executable, command.args, {
         cwd: command.cwd,
         signal,
         timeoutMs: (params.timeoutSeconds ?? 900) * 1000,
@@ -215,8 +215,8 @@ export function registerBuildTools(pi: ExtensionAPI): void {
               : null,
             testResults,
             failures,
-            stdout: run.stdout,
-            stderr: run.stderr,
+            stdout: tailOutput(run.stdout),
+            stderr: tailOutput(run.stderr),
           },
           evidence: [
             ...failingTests.map((item) => ({
@@ -351,7 +351,7 @@ export function registerBuildTools(pi: ExtensionAPI): void {
             commands: [command],
           }),
         );
-      const run = await runCommand(command.executable, command.args, {
+      const run = await runRosCommand(command.executable, command.args, {
         cwd: command.cwd,
         signal,
         timeoutMs: (params.timeoutSeconds ?? 900) * 1000,
@@ -376,8 +376,8 @@ export function registerBuildTools(pi: ExtensionAPI): void {
             warningCount,
             warnings,
             failures,
-            stdout: run.stdout,
-            stderr: run.stderr,
+            stdout: tailOutput(run.stdout),
+            stderr: tailOutput(run.stderr),
           },
           evidence: [
             {

@@ -115,11 +115,40 @@ test('extension registers its core tools without a ROS install', () => {
     'ros_test',
     'ros_log_analyze',
     'ros_scaffold_preview',
+    'ros_interface_show',
+    'ros_param_set',
+    'ros_launch_execute',
   ]) {
     assert.ok(tools.has(name), `expected ${name} to be registered`);
   }
-  assert.equal(tools.size, 34, 'all 34 ROS tools should be registered');
+  assert.equal(tools.size, 37, 'all 37 ROS tools should be registered');
   assert.deepEqual(commands, ['ros-status']);
+});
+
+test('ros_param_set and ros_launch_execute preview without executing', async () => {
+  const { tools } = loadExtension();
+  const paramSet = tools.get('ros_param_set');
+  const launchExec = tools.get('ros_launch_execute');
+  assert.ok(paramSet && launchExec);
+
+  const pRes = await paramSet.execute(
+    'id1',
+    { node: '/demo', name: 'rate', value: '10', execute: false },
+    undefined,
+    undefined,
+    { cwd: process.cwd(), hasUI: false },
+  );
+  assert.equal(pRes.details?.ok, false);
+
+  const lRes = await launchExec.execute(
+    'id2',
+    { package: 'demo_pkg', launchFile: 'demo.launch.py', execute: false },
+    undefined,
+    undefined,
+    { cwd: process.cwd(), hasUI: false },
+  );
+  assert.equal(lRes.details?.ok, false);
+  assert.equal(lRes.details?.data?.executed, false);
 });
 
 test('ros_scaffold_preview accepts the node kind and emits parameter code', async () => {

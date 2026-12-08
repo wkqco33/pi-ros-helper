@@ -1,5 +1,5 @@
 import { failure, result } from '../core/result.ts';
-import { runCommand } from '../core/runner.ts';
+import { runRosCommand } from '../core/ros-runner.ts';
 
 /** The slice of the pi tool context a confirmed control call needs. */
 export interface ControlContext {
@@ -72,7 +72,7 @@ export async function runControlFlow(
     return failure(ctx.cwd, started, spec.cancelledMessage, 'UNSAFE_OPERATION_DENIED', {
       commands: [command],
     });
-  const run = await runCommand(command.executable, command.args, {
+  const run = await runRosCommand(command.executable, command.args, {
     cwd: ctx.cwd,
     signal,
     timeoutMs: spec.timeoutMs,

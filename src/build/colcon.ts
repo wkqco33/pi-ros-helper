@@ -75,8 +75,17 @@ export function classifyColconOutput(output: string): ColconFailure[] {
     else if (/undefined reference|ld returned|linker command failed/i.test(line)) kind = 'linker';
     else if (/CMake Error|cmake.*error/i.test(line)) kind = 'cmake';
     else if (/rosidl|interface generation|generate.*message/i.test(line)) kind = 'rosidl';
-    else if (/ModuleNotFoundError|setup.py|pip.*error|Python/i.test(line)) kind = 'python';
-    else if (/FAILED|test.*failed|pytest.*failed/i.test(line)) kind = 'test';
+    else if (
+      /ModuleNotFoundError|setup\.py|pip.*error|Traceback \(most recent call last\)|Python\s+(?:error|exception|traceback)/i.test(
+        line,
+      )
+    )
+      kind = 'python';
+    else if (
+      !/\b0\s+tests?\s+failed\b/i.test(line) &&
+      /\bFAILED\b|test.*failed|pytest.*failed/i.test(line)
+    )
+      kind = 'test';
     if (!kind || seen.has(line)) continue;
     seen.add(line);
     failures.push({ kind, message: line, line });

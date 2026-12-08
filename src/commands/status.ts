@@ -9,7 +9,7 @@ export function registerStatusCommand(pi: ExtensionAPI): void {
       const environment = await detectEnvironment(ctx.cwd);
       const workspace = await inspectWorkspace(ctx.cwd);
       ctx.ui.notify(
-        `ROS ${environment.distro ?? 'unknown'} · ${workspace.root ?? 'no workspace'} · ${environment.ros2Available ? 'CLI ready' : 'CLI unavailable'}`,
+        `ROS ${environment.distro ?? 'unknown'} · RMW ${environment.rmwImplementation ?? 'default'} · domain ${environment.domainId ?? '0'} · ${workspace.root ?? 'no workspace'} (${workspace.packages.length} pkg) · ${environment.ros2Available ? 'CLI ready' : 'CLI unavailable'}`,
         environment.ros2Available ? 'info' : 'warning',
       );
     },

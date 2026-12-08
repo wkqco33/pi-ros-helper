@@ -207,3 +207,13 @@ test('readTestResults scopes to selected packages and ignores results older than
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('classifyColconOutput does not misclassify 0 tests failed or generic Python mentions', () => {
+  const failures = classifyColconOutput(
+    [
+      '100% tests passed, 0 tests failed out of 12',
+      'Using Python 3.12 executable at /usr/bin/python3',
+    ].join('\n'),
+  );
+  assert.deepEqual(failures, []);
+});

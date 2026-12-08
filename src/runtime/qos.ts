@@ -1,4 +1,4 @@
-import { runCommand } from '../core/runner.ts';
+import { runRosCommand } from '../core/ros-runner.ts';
 import { assertRosStarted } from '../core/ros-missing.ts';
 
 export interface EndpointQos {
@@ -35,7 +35,6 @@ export interface QosReport {
   subscribers: EndpointQos[];
   compatibility: QosCompatibility;
   notes: string[];
-  raw: string;
 }
 
 function endpointBlocks(raw: string, heading: string): EndpointQos[] {
@@ -57,7 +56,7 @@ export async function inspectQos(
   topic: string,
   signal?: AbortSignal,
 ): Promise<QosReport> {
-  const run = await runCommand('ros2', ['topic', 'info', topic, '--verbose'], {
+  const run = await runRosCommand('ros2', ['topic', 'info', topic, '--verbose'], {
     cwd,
     signal,
     timeoutMs: 5000,
@@ -105,6 +104,5 @@ export async function inspectQos(
     subscribers,
     compatibility,
     notes,
-    raw: run.stdout,
   };
 }

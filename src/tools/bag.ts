@@ -1,10 +1,13 @@
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { Type } from 'typebox';
-import { join } from 'node:path';
-import { failure, result } from '../core/result.ts';
+import { fileURLToPath } from 'node:url';
+import { result } from '../core/result.ts';
 import { inspectBag } from '../bag/info.ts';
 import { queryBag } from '../bag/query.ts';
 import { text } from './common.ts';
+import { runtimeFailure } from './errors.ts';
+
+const BAG_QUERY_HELPER = fileURLToPath(new URL('../../helpers/bag_query.py', import.meta.url));
 
 export function registerBagTools(pi: ExtensionAPI): void {
   pi.registerTool({
@@ -16,13 +19,16 @@ export function registerBagTools(pi: ExtensionAPI): void {
     parameters: Type.Object({
       bagPath: Type.String(),
       topic: Type.Optional(Type.String()),
+      storageId: Type.Optional(Type.String()),
+      startNs: Type.Optional(Type.Integer({ minimum: 0 })),
+      endNs: Type.Optional(Type.Integer({ minimum: 0 })),
       limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 1000 })),
       gapNanoseconds: Type.Optional(Type.Integer({ minimum: 1 })),
     }),
     async execute(_id, params, signal, _update, ctx) {
       const started = Date.now();
       try {
-        const data = await queryBag(ctx.cwd, join(ctx.cwd, 'helpers/bag_query.py'), params, signal);
+        const data = await queryBag(ctx.cwd, BAG_QUERY_HELPER, params, signal);
         return text(
           result(ctx.cwd, started, {
             ok: true,
@@ -35,14 +41,7 @@ export function registerBagTools(pi: ExtensionAPI): void {
           }),
         );
       } catch (error) {
-        return text(
-          failure(
-            ctx.cwd,
-            started,
-            error instanceof Error ? error.message : String(error),
-            'COMMAND_FAILED',
-          ),
-        );
+        return text(runtimeFailure(ctx.cwd, started, error, 'COMMAND_FAILED'));
       }
     },
   });
@@ -70,14 +69,7 @@ export function registerBagTools(pi: ExtensionAPI): void {
           }),
         );
       } catch (error) {
-        return text(
-          failure(
-            ctx.cwd,
-            started,
-            error instanceof Error ? error.message : String(error),
-            'COMMAND_FAILED',
-          ),
-        );
+        return text(runtimeFailure(ctx.cwd, started, error, 'COMMAND_FAILED'));
       }
     },
   });

@@ -1,10 +1,11 @@
-import { runCommand } from '../core/runner.ts';
+import { runRosCommand } from '../core/ros-runner.ts';
 import { assertRosStarted } from '../core/ros-missing.ts';
 
 export interface GraphSnapshot {
   nodes: string[];
   topics: { name: string; types: string[] }[];
   services: string[];
+  serviceTypes?: Record<string, string[]>;
   capturedAt: string;
   source: 'ros2-cli';
 }
@@ -18,20 +19,33 @@ function lines(text: string): string[] {
 
 export async function snapshotGraph(cwd: string, signal?: AbortSignal): Promise<GraphSnapshot> {
   const [nodes, topics, services] = await Promise.all([
-    runCommand('ros2', ['node', 'list'], { cwd, signal, timeoutMs: 5000, maxBytes: 100_000 }),
-    runCommand('ros2', ['topic', 'list', '-t'], {
+    runRosCommand('ros2', ['node', 'list'], { cwd, signal, timeoutMs: 5000, maxBytes: 100_000 }),
+    runRosCommand('ros2', ['topic', 'list', '-t'], {
       cwd,
       signal,
       timeoutMs: 5000,
       maxBytes: 100_000,
     }),
-    runCommand('ros2', ['service', 'list'], { cwd, signal, timeoutMs: 5000, maxBytes: 100_000 }),
+    runRosCommand('ros2', ['service', 'list', '-t'], {
+      cwd,
+      signal,
+      timeoutMs: 5000,
+      maxBytes: 100_000,
+    }),
   ]);
   assertRosStarted(nodes, topics, services);
   const parsedTopics = lines(topics.stdout).map((line) => {
     const match = line.match(/^(\S+)\s+\[([^\]]+)\]/);
     return { name: match?.[1] ?? line, types: match?.[2]?.split(/,\s*/) ?? [] };
   });
+  const serviceNames: string[] = [];
+  const serviceTypes: Record<string, string[]> = {};
+  for (const line of lines(services.stdout)) {
+    const match = line.match(/^(\S+)\s+\[([^\]]+)\]/);
+    const name = match?.[1] ?? line;
+    serviceNames.push(name);
+    if (match?.[2]) serviceTypes[name] = match[2].split(/,\s*/);
+  }
   if (nodes.code !== 0 || topics.code !== 0 || services.code !== 0)
     throw new Error(
       topics.stderr || nodes.stderr || services.stderr || 'ROS graph snapshot is incomplete',
@@ -39,7 +53,8 @@ export async function snapshotGraph(cwd: string, signal?: AbortSignal): Promise<
   return {
     nodes: lines(nodes.stdout),
     topics: parsedTopics,
-    services: lines(services.stdout),
+    services: serviceNames,
+    ...(Object.keys(serviceTypes).length > 0 ? { serviceTypes } : {}),
     capturedAt: new Date().toISOString(),
     source: 'ros2-cli',
   };

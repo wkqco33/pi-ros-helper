@@ -1,7 +1,7 @@
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { Type } from 'typebox';
 import { result } from '../core/result.ts';
-import { runCommand } from '../core/runner.ts';
+import { runRosCommand } from '../core/ros-runner.ts';
 import { previewPayload, runControlFlow } from './control-flow.ts';
 import { isHighRiskTopic } from '../core/safety.ts';
 import { text } from './common.ts';
@@ -148,7 +148,7 @@ export function registerRuntimeControlTools(pi: ExtensionAPI): void {
     }),
     async execute(_id, params, signal, _update, ctx) {
       const started = Date.now();
-      const run = await runCommand('ros2', ['topic', 'echo', '--once', params.topic], {
+      const run = await runRosCommand('ros2', ['topic', 'echo', '--once', params.topic], {
         cwd: ctx.cwd,
         signal,
         timeoutMs: (params.timeoutSeconds ?? 5) * 1000,
@@ -235,6 +235,53 @@ export function registerRuntimeControlTools(pi: ExtensionAPI): void {
           successSummary: 'One ROS topic message was published.',
           failureSummary: 'ROS topic publish failed.',
           failureCode: 'PUBLISH_FAILED',
+          timeoutMs: 10000,
+          maxBytes: 10000,
+        }),
+      );
+    },
+  });
+
+  pi.registerTool({
+    name: 'ros_param_set',
+    label: 'ROS Parameter Set',
+    description:
+      'Preview or set one parameter on a running ROS 2 node. Requires explicit execute=true and interactive confirmation.',
+    promptSnippet: 'Preview or confirm setting a ROS 2 node parameter',
+    promptGuidelines: [
+      'Use ros_param_set with execute false first; changing parameters can alter running node behaviour and needs interactive confirmation.',
+      'Never retry ros_param_set after a cancelled or denied confirmation; ask the user instead.',
+    ],
+    parameters: Type.Object({
+      node: Type.String(),
+      name: Type.String(),
+      value: Type.String(),
+      execute: Type.Optional(Type.Boolean()),
+    }),
+    async execute(_id, params, signal, _update, ctx) {
+      return text(
+        await runControlFlow(ctx, params.execute, signal, {
+          args: ['param', 'set', params.node, params.name, params.value],
+          previewSummary: 'Parameter set command preview generated; no parameter was changed.',
+          previewWarning: {
+            code: 'PARAMETER_SET_PREVIEW',
+            message: 'Setting a parameter changes running node configuration.',
+          },
+          previewSuggestions: [
+            {
+              message: 'Set execute=true only after reviewing node, parameter name, and value.',
+              confidence: 'high',
+            },
+          ],
+          evidenceKind: 'param_set',
+          evidence: { node: params.node, name: params.name },
+          confirmTitle: 'Confirm ROS parameter set',
+          confirmBody: `${params.node} · ${params.name} = ${previewPayload('value', params.value)}\nThis modifies a running node parameter.`,
+          noUiMessage: 'Interactive confirmation is required for setting parameters.',
+          cancelledMessage: 'Parameter set cancelled by user.',
+          successSummary: `Set parameter ${params.name} on ${params.node}.`,
+          failureSummary: 'ROS parameter set failed.',
+          failureCode: 'PARAM_SET_FAILED',
           timeoutMs: 10000,
           maxBytes: 10000,
         }),

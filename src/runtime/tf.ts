@@ -1,4 +1,4 @@
-import { runCommand } from '../core/runner.ts';
+import { runRosCommand } from '../core/ros-runner.ts';
 import { assertRosStarted } from '../core/ros-missing.ts';
 
 export interface TfReport {
@@ -16,7 +16,7 @@ export async function diagnoseTf(
   signal?: AbortSignal,
   timeoutMs = 3000,
 ): Promise<TfReport> {
-  const run = await runCommand('ros2', ['run', 'tf2_ros', 'tf2_echo', source, target], {
+  const run = await runRosCommand('ros2', ['run', 'tf2_ros', 'tf2_echo', source, target], {
     cwd,
     signal,
     timeoutMs: Math.max(1000, Math.min(timeoutMs, 15_000)),

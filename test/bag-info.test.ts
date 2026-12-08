@@ -32,4 +32,5 @@ test('parseBagInfo keeps a zero message count and falls back to the block layout
   );
   assert.equal(info.messages, 0);
   assert.deepEqual(info.topics, [{ name: '/a', type: 'pkg/msg/T', count: 0 }]);
+  assert.equal('raw' in info, false);
 });

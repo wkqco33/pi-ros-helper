@@ -58,12 +58,35 @@ export async function findWorkspace(start: string): Promise<string | undefined> 
   }
 }
 
-export async function detectEnvironment(cwd: string): Promise<RosEnvironment> {
+const KNOWN_DISTRO_ORDER = ['jazzy', 'humble', 'iron', 'rolling', 'kilted'];
+
+export async function discoverSetupFiles(cwd: string): Promise<string[]> {
   const env = process.env;
   const setupFiles: string[] = [];
   if (env.ROS_DISTRO) {
     const distroSetup = `/opt/ros/${env.ROS_DISTRO}/setup.bash`;
     if (await exists(distroSetup)) setupFiles.push(distroSetup);
+  } else if (await isDirectory('/opt/ros')) {
+    try {
+      const entries = await readdir('/opt/ros');
+      const sorted = [...entries].sort((a, b) => {
+        const ia = KNOWN_DISTRO_ORDER.indexOf(a);
+        const ib = KNOWN_DISTRO_ORDER.indexOf(b);
+        if (ia !== -1 && ib !== -1) return ia - ib;
+        if (ia !== -1) return -1;
+        if (ib !== -1) return 1;
+        return a.localeCompare(b);
+      });
+      for (const distro of sorted) {
+        const candidate = `/opt/ros/${distro}/setup.bash`;
+        if (await exists(candidate)) {
+          setupFiles.push(candidate);
+          break;
+        }
+      }
+    } catch {
+      // Ignore unreadable /opt/ros directory.
+    }
   }
   if (env.AMENT_PREFIX_PATH) {
     for (const prefix of env.AMENT_PREFIX_PATH.split(':')) {
@@ -76,6 +99,13 @@ export async function detectEnvironment(cwd: string): Promise<RosEnvironment> {
     const candidate = join(workspace, 'install', 'setup.bash');
     if (await exists(candidate)) setupFiles.push(candidate);
   }
+  return [...new Set(setupFiles)];
+}
+
+export async function detectEnvironment(cwd: string): Promise<RosEnvironment> {
+  const env = process.env;
+  const setupFiles = await discoverSetupFiles(cwd);
+  const workspace = await findWorkspace(cwd);
   const ros2 = await runCommand('ros2', ['--help'], { cwd, timeoutMs: 3000, maxBytes: 2048 });
   const python = await runCommand('python3', ['-c', 'import rclpy'], {
     cwd,

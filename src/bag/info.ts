@@ -1,4 +1,4 @@
-import { runCommand } from '../core/runner.ts';
+import { runRosCommand } from '../core/ros-runner.ts';
 
 export interface BagInfo {
   path: string;
@@ -6,7 +6,6 @@ export interface BagInfo {
   duration?: string;
   messages?: number;
   topics: { name: string; type?: string; count?: number }[];
-  raw: string;
 }
 
 type BagTopic = BagInfo['topics'][number];
@@ -43,7 +42,6 @@ export function parseBagInfo(path: string, stdout: string): BagInfo {
     // A bag with zero messages is a real value, not "unknown".
     messages: messages === undefined ? undefined : Number(messages),
     topics: piped.length ? piped : blockTopics(stdout),
-    raw: stdout,
   };
 }
 
@@ -52,7 +50,7 @@ export async function inspectBag(
   path: string,
   signal?: AbortSignal,
 ): Promise<BagInfo> {
-  const run = await runCommand('ros2', ['bag', 'info', path], {
+  const run = await runRosCommand('ros2', ['bag', 'info', path], {
     cwd,
     signal,
     timeoutMs: 15000,

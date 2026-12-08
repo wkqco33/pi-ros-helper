@@ -2,6 +2,8 @@ import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { resolve } from 'node:path';
 import { Type } from 'typebox';
 import { failure, result } from '../core/result.ts';
+import { runRosCommand } from '../core/ros-runner.ts';
+import { assertRosStarted } from '../core/ros-missing.ts';
 import { runtimeFailure } from './errors.ts';
 import { diagnoseTf } from '../runtime/tf.ts';
 import { inspectParameters, diffParameters } from '../runtime/params.ts';
@@ -461,6 +463,55 @@ export function registerRuntimeInspectTools(pi: ExtensionAPI): void {
             error instanceof InvalidGraphSnapshotError ? 'INVALID_ARGUMENT' : 'GRAPH_UNAVAILABLE',
           ),
         );
+      }
+    },
+  });
+
+  pi.registerTool({
+    name: 'ros_interface_show',
+    label: 'ROS Interface Show',
+    description:
+      'Inspect a ROS 2 msg, srv, or action interface definition using ros2 interface show. Read-only.',
+    promptSnippet: 'Show a ROS 2 message, service, or action definition',
+    parameters: Type.Object({
+      type: Type.String({
+        description:
+          'Fully qualified interface type, e.g. std_msgs/msg/String or std_srvs/srv/SetBool',
+      }),
+    }),
+    async execute(_id, params, signal, _update, ctx) {
+      const started = Date.now();
+      try {
+        const run = await runRosCommand('ros2', ['interface', 'show', params.type], {
+          cwd: ctx.cwd,
+          signal,
+          timeoutMs: 5000,
+          maxBytes: 50_000,
+        });
+        assertRosStarted(run);
+        if (run.code !== 0) {
+          return text(
+            failure(
+              ctx.cwd,
+              started,
+              run.stderr || `Interface ${params.type} not found.`,
+              'INTERFACE_NOT_FOUND',
+            ),
+          );
+        }
+        return text(
+          result(ctx.cwd, started, {
+            ok: true,
+            summary: `Retrieved definition for ${params.type}.`,
+            data: { type: params.type, definition: run.stdout.trim() },
+            evidence: [{ kind: 'interface_show', type: params.type }],
+            warnings: [],
+            errors: [],
+            suggestions: [],
+          }),
+        );
+      } catch (error) {
+        return text(runtimeFailure(ctx.cwd, started, error, 'INTERFACE_UNAVAILABLE'));
       }
     },
   });

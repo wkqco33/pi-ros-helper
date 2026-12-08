@@ -4,6 +4,24 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-09
+
+### Added
+
+- `ros_interface_show`, `ros_param_set`, `ros_launch_execute` 도구를 추가했습니다.
+- `ros_graph_snapshot`에서 `ros2 service list -t`를 사용해 서비스 타입(`serviceTypes`)을 함께 수집합니다.
+
+### Changed
+
+- 미소싱 세션에서도 탐지된 `setup.bash`를 안전하게 자동 소싱해 `ros2`/`colcon`을 실행합니다(`src/core/ros-runner.ts`).
+- `ros_bag_inspect`/`ros_qos_check`의 중복 `raw` 필드를 제거하고 `ros_build`/`ros_test`/`ros_validation_bundle`의 출력 길이를 4,000자 tail로 제한했습니다.
+- `/ros-status`에 RMW 구현체, `ROS_DOMAIN_ID`, 패키지 수를 표시합니다.
+
+### Fixed
+
+- `ros_bag_query`가 세션 `cwd` 대신 패키지 기준 `helpers/bag_query.py`를 사용하도록 수정하고 `storageId`/`startNs`/`endNs` 옵션 및 `ROS_NOT_INSTALLED` 오류 매핑을 추가했습니다.
+- `classifyColconOutput`이 `"0 tests failed"`나 일반 `"Python"` 문구를 실패로 오분류하지 않도록 수정했습니다.
+
 ## [0.4.0] - 2026-12-05
 
 ### Fixed

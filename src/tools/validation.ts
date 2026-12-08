@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { Type } from 'typebox';
 import { collectGitChanges } from '../core/git.ts';
 import { failure, result } from '../core/result.ts';
-import { runCommand } from '../core/runner.ts';
+import { runRosCommand } from '../core/ros-runner.ts';
 import { inspectWorkspace } from '../workspace/inspect.ts';
 import { classifyColconOutput, readTestResults, summarizeTestResults } from '../build/colcon.ts';
 import { ctestRegex } from '../build/selection.ts';
@@ -11,7 +11,7 @@ import { detectStaleTestArtifacts } from '../build/staleness.ts';
 import { checkTdd } from '../validation/tdd.ts';
 import { buildCompletionEvidence } from '../validation/evidence.ts';
 import { summarizeValidation } from '../validation/bundle.ts';
-import { text } from './common.ts';
+import { tailOutput, text } from './common.ts';
 
 export function registerValidationTools(pi: ExtensionAPI): void {
   pi.registerTool({
@@ -200,7 +200,7 @@ export function registerValidationTools(pi: ExtensionAPI): void {
         );
       }
       const timeoutMs = (params.timeoutSeconds ?? 900) * 1000;
-      const buildRun = await runCommand(buildCommand.executable, buildCommand.args, {
+      const buildRun = await runRosCommand(buildCommand.executable, buildCommand.args, {
         cwd: workspace.root,
         signal,
         timeoutMs,
@@ -218,7 +218,7 @@ export function registerValidationTools(pi: ExtensionAPI): void {
       };
       let testResults: Awaited<ReturnType<typeof readTestResults>> = [];
       if (buildOk) {
-        testRun = await runCommand(testCommand.executable, testCommand.args, {
+        testRun = await runRosCommand(testCommand.executable, testCommand.args, {
           cwd: workspace.root,
           signal,
           timeoutMs,
@@ -258,15 +258,15 @@ export function registerValidationTools(pi: ExtensionAPI): void {
             build: {
               exitCode: buildRun.code,
               failures: buildFailures,
-              stdout: buildRun.stdout,
-              stderr: buildRun.stderr,
+              stdout: tailOutput(buildRun.stdout),
+              stderr: tailOutput(buildRun.stderr),
             },
             test: {
               exitCode: testRun.code,
               summary: testTotals,
               failingTests: failedTests,
-              stdout: testRun.stdout,
-              stderr: testRun.stderr,
+              stdout: tailOutput(testRun.stdout),
+              stderr: tailOutput(testRun.stderr),
             },
             staleArtifacts: stale
               ? { source: stale.newestSource.path, binary: stale.newestBinary.path }
