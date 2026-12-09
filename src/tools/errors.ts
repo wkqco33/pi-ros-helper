@@ -11,7 +11,11 @@ export function runtimeFailure(
   if (error instanceof RosUnavailableError)
     return failure(cwd, startedAt, error.message, 'ROS_NOT_INSTALLED', {
       suggestions: [
-        { message: 'Source /opt/ros/<distro>/setup.bash and retry.', confidence: 'high' },
+        {
+          message:
+            'Source /opt/ros/<distro>/setup.bash and retry, or if ROS 2 is not installed on this host, run the build/test in a ROS 2 container (e.g. condev-runner --stack ros2).',
+          confidence: 'high',
+        },
       ],
     });
   return failure(

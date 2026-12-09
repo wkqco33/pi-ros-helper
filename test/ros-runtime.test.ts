@@ -1,12 +1,40 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { runRosCommand } from '../src/core/ros-runner.ts';
+import { detectEnvironment } from '../src/environment/discovery.ts';
 
-const available = spawnSync('ros2', ['--help'], { stdio: 'ignore' }).status === 0;
-const runtimeTest = available ? test : test.skip;
-
-runtimeTest('ROS 2 CLI is available and can enumerate topic types', () => {
-  const run = spawnSync('ros2', ['topic', 'list', '-t'], { encoding: 'utf8', timeout: 10000 });
-  assert.equal(run.status, 0, run.stderr);
-  assert.match(run.stdout, /\[[^\]]+\]/);
+const probe = await runRosCommand('ros2', ['--help'], {
+  cwd: process.cwd(),
+  timeoutMs: 3000,
+  maxBytes: 2048,
 });
+const runtimeTest = probe.code === 0 ? test : test.skip;
+
+runtimeTest(
+  'ROS 2 CLI is available (with auto-sourcing when unsourced) and can enumerate topic types',
+  async () => {
+    const run = await runRosCommand('ros2', ['topic', 'list', '-t'], {
+      cwd: process.cwd(),
+      timeoutMs: 10000,
+      maxBytes: 65536,
+    });
+    assert.equal(run.code, 0, run.stderr);
+    assert.match(run.stdout, /\[[^\]]+\]/);
+  },
+);
+
+runtimeTest(
+  'detectEnvironment reports ROS 2 as available even before manual sourcing',
+  async () => {
+    const env = await detectEnvironment(process.cwd());
+    assert.equal(env.ros2Available, true);
+    assert.ok(
+      env.distro,
+      'distro should be detected from ROS_DISTRO or /opt/ros/<distro>/setup.bash',
+    );
+    assert.ok(env.setupFiles.length > 0, 'at least one setup.bash should be discovered');
+    if (!process.env.ROS_DISTRO) {
+      assert.equal(env.autoSourced, true);
+    }
+  },
+);

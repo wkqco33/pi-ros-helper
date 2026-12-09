@@ -27,7 +27,13 @@ export function registerEnvironmentTools(pi: ExtensionAPI): void {
           result(ctx.cwd, started, {
             ok: data.ros2Available,
             summary: data.ros2Available
-              ? `ROS 2 environment detected${data.distro ? ` (${data.distro})` : ''}.`
+              ? `ROS 2 environment detected${
+                  data.distro
+                    ? ` (${data.distro}${data.autoSourced ? ', auto-sourced' : ''})`
+                    : data.autoSourced
+                      ? ' (auto-sourced)'
+                      : ''
+                }.`
               : 'ROS 2 CLI is not available in the current environment.',
             data,
             evidence: [{ kind: 'environment', ...data }],
@@ -45,7 +51,8 @@ export function registerEnvironmentTools(pi: ExtensionAPI): void {
               ? []
               : [
                   {
-                    message: 'Source /opt/ros/<distro>/setup.bash and retry.',
+                    message:
+                      'Source /opt/ros/<distro>/setup.bash and retry, or if ROS 2 is not installed on this host, run the build/test in a ROS 2 container (e.g. condev-runner --stack ros2).',
                     confidence: 'high' as const,
                   },
                 ],

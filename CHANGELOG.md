@@ -4,6 +4,17 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-09
+
+### Fixed
+
+- `detectEnvironment`가 미소싱 셸에서도 `/opt/ros/<distro>/setup.bash`를 자동 소싱해 `ros2`/`rclpy` 가용성과 `distro`·`autoSourced` 상태를 정확히 판별하도록 수정했습니다.
+- `test/ros-runtime.test.ts`가 `runRosCommand`를 사용해 미소싱 환경에서도 스킵 없이 ROS 2 런타임 테스트를 실행하도록 수정했습니다.
+
+### Changed
+
+- `ROS_NOT_INSTALLED` 진단 제안에 `/opt/ros/<distro>/setup.bash` 소싱과 함께 컨테이너 폴백(`condev-runner --stack ros2`) 안내를 추가했습니다.
+
 ## [0.4.1] - 2026-12-09
 
 ### Added

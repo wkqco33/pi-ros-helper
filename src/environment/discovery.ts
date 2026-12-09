@@ -1,9 +1,10 @@
 import { access, readdir, stat } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { runCommand } from '../core/runner.ts';
+import { runCommand, runSourcedCommand } from '../core/runner.ts';
 
 export interface RosEnvironment {
   distro?: string;
+  autoSourced: boolean;
   rmwImplementation?: string;
   domainId?: string;
   localhostOnly?: string;
@@ -102,23 +103,44 @@ export async function discoverSetupFiles(cwd: string): Promise<string[]> {
   return [...new Set(setupFiles)];
 }
 
+function inferDistroFromSetupFiles(setupFiles: string[]): string | undefined {
+  for (const file of setupFiles) {
+    const match = /^\/opt\/ros\/([^/]+)\/setup\.bash$/.exec(file);
+    if (match) return match[1];
+  }
+  return undefined;
+}
+
 export async function detectEnvironment(cwd: string): Promise<RosEnvironment> {
   const env = process.env;
   const setupFiles = await discoverSetupFiles(cwd);
   const workspace = await findWorkspace(cwd);
-  const ros2 = await runCommand('ros2', ['--help'], { cwd, timeoutMs: 3000, maxBytes: 2048 });
-  const python = await runCommand('python3', ['-c', 'import rclpy'], {
-    cwd,
-    timeoutMs: 3000,
-    maxBytes: 2048,
-  });
+  const sourcedInSession = Boolean(env.ROS_DISTRO);
+  const probe = (executable: string, args: string[]) =>
+    sourcedInSession || setupFiles.length === 0
+      ? runCommand(executable, args, { cwd, timeoutMs: 3000, maxBytes: 2048 })
+      : runSourcedCommand(executable, args, setupFiles, { cwd, timeoutMs: 3000, maxBytes: 2048 });
+  const [ros2, python] = await Promise.all([
+    probe('ros2', ['--help']),
+    probe('python3', ['-c', 'import rclpy']),
+  ]);
+  const autoSourced = !sourcedInSession && setupFiles.length > 0 && ros2.code === 0;
+  const distro = env.ROS_DISTRO ?? inferDistroFromSetupFiles(setupFiles);
   const warnings: string[] = [];
-  if (!env.ROS_DISTRO)
-    warnings.push('ROS_DISTRO is not set; source a ROS 2 setup file before runtime operations.');
+  if (autoSourced) {
+    warnings.push(
+      'ROS_DISTRO is not set in the current shell; auto-sourcing discovered ROS 2 setup files.',
+    );
+  } else if (!env.ROS_DISTRO) {
+    warnings.push(
+      'ROS_DISTRO is not set and no usable ROS 2 setup file was found; source /opt/ros/<distro>/setup.bash or use a container environment (e.g. condev-runner).',
+    );
+  }
   if (!workspace)
     warnings.push('No ROS 2 workspace or package was found from the current directory.');
   return {
-    distro: env.ROS_DISTRO,
+    distro,
+    autoSourced,
     rmwImplementation: env.RMW_IMPLEMENTATION,
     domainId: env.ROS_DOMAIN_ID,
     localhostOnly: env.RMW_LOCALHOST_ONLY,
