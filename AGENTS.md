@@ -1,5 +1,7 @@
 # 개발 가이드 (Development guide)
 
+글로벌 지침이나 루트 `AGENTS.md`보다 이 문서가 우선합니다(현재 세션의 사용자 직접 지시는 최우선).
+
 ## 적용 범위 (Scope)
 
 `pi-ros-helper`는 범위 제한(bounded) ROS 2 검사 및 명시적 확인 기반 제어 도구를 제공하는 TypeScript 기반 pi 패키지입니다. ROS가 설치되어 있지 않은 환경에서도 런타임 진단 기능을 정상적으로 사용할 수 있어야 하며, 확장 패키지 시작 시 예외를 던지는 대신 구조화된 오류를 반환해야 합니다.
@@ -8,16 +10,15 @@
 
 ```bash
 npm install
-npm test
-npm run typecheck
 npm run check
+npm run docs       # 도구 설명·스키마·반환 형태 변경 시 docs/tools.md 재생성
 pi -e ./extensions/index.ts --list-models
 ```
 
 ROS 2가 설치된 환경에서는 런타임 점검 전에 환경 설정 파일을 먼저 소싱하세요:
 
 ```bash
-source /opt/ros/jazzy/setup.bash
+source /opt/ros/<distro>/setup.bash   # 예: jazzy, humble
 ros2 topic list -t
 ```
 
@@ -36,8 +37,8 @@ ros2 topic list -t
 
 ## 테스트 규칙 (Testing rules)
 
-모든 파서, 정규화기, 안전 규칙 또는 순수 생성기 변경에 대해 단위 테스트를 작성하세요. 커밋하기 전에 반드시 `npm test`, `npm run typecheck`, `npm run check`를 실행하세요. 런타임 ROS 변경사항은 소싱된 Jazzy 작업 공간에서도 검증해야 하며, ROS 의존성을 사용할 수 없는 환경이라는 이유로 테스트 검증 강도를 약화시키지 마세요.
+모든 파서, 정규화기, 안전 규칙 또는 순수 생성기 변경에 대해 단위 테스트를 작성하세요. 도구 메타데이터·설명·스키마를 변경하면 `npm run docs`를 실행해 문서를 재생성하세요(`docs:check`가 `npm run check`에 포함됨). 커밋하기 전에 반드시 `npm run check`를 실행하세요. 런타임 ROS 변경사항은 소싱된 ROS 2 작업 공간(Humble/Jazzy)에서도 검증해야 하며, ROS 의존성을 사용할 수 없는 환경이라는 이유로 테스트 검증 강도를 약화시키지 마세요.
 
 ## 커밋 규칙 (Commit rules)
 
-`feat:`, `fix:`, `test:`, `docs:`, `chore:` 등 명확한 목적의 Conventional Commits 형식을 사용하세요. `node_modules`, Python 바이트코드(`.pyc`, `__pycache__`), 생성된 rosbag, 로그, 비밀 정보 및 인증 정보는 절대 커밋하지 마세요.
+영어 Conventional Commits 접두사(`feat:`, `fix:`, `test:`, `docs:`, `chore:` 등) + 한국어 설명 형식을 사용하세요. `node_modules`, Python 바이트코드(`.pyc`, `__pycache__`), 생성된 rosbag, 로그, 비밀 정보 및 인증 정보는 절대 커밋하지 마세요.
