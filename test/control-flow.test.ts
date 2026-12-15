@@ -80,7 +80,12 @@ test('execute path reports a spawn failure as not ok and never as success', asyn
     timeoutMs: 3000,
   });
   assert.equal(out.ok, false);
-  assert.equal(out.errors[0]?.code, 'FAILED');
+  // Without a ROS installation the same failure is reported as ROS_NOT_INSTALLED
+  // instead of the generic spawn failure, so both outcomes are valid here.
+  assert.ok(
+    ['FAILED', 'ROS_NOT_INSTALLED'].includes(out.errors[0]?.code ?? ''),
+    `unexpected code: ${out.errors[0]?.code}`,
+  );
 });
 
 test('a cancelled run is reported as COMMAND_CANCELLED with the effect warning', async () => {
