@@ -217,3 +217,17 @@ test('classifyColconOutput does not misclassify 0 tests failed or generic Python
   );
   assert.deepEqual(failures, []);
 });
+
+test('readTestResults rejects package selectors that escape the build tree', async () => {
+  const dir = await fixture({ 'outside.xml': CTEST_XML });
+  try {
+    for (const packages of [['../../..'], ['pkg/sub'], ['pkg\\sub'], ['pkg\0x']]) {
+      await assert.rejects(
+        () => readTestResults(dir, undefined, { packages }),
+        /Invalid package name|package/i,
+      );
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

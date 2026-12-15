@@ -13,9 +13,6 @@ const HIGH_RISK = [
   /emergency/i,
   /shutdown/i,
 ];
-export function riskForTopic(topic: string): 'read' | 'actuation' {
-  return isHighRiskTopic(topic) ? 'actuation' : 'read';
-}
 export function isHighRiskTopic(topic: string): boolean {
   return HIGH_RISK.some((pattern) => pattern.test(topic));
 }

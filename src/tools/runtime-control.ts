@@ -2,8 +2,10 @@ import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { Type } from 'typebox';
 import { result } from '../core/result.ts';
 import { runRosCommand } from '../core/ros-runner.ts';
+import { assertRosStarted } from '../core/ros-missing.ts';
 import { previewPayload, runControlFlow } from './control-flow.ts';
 import { isHighRiskTopic } from '../core/safety.ts';
+import { runtimeFailure } from './errors.ts';
 import { text } from './common.ts';
 
 export function registerRuntimeControlTools(pi: ExtensionAPI): void {
@@ -154,6 +156,11 @@ export function registerRuntimeControlTools(pi: ExtensionAPI): void {
         timeoutMs: (params.timeoutSeconds ?? 5) * 1000,
         maxBytes: 50_000,
       });
+      try {
+        assertRosStarted(run);
+      } catch (error) {
+        return text(runtimeFailure(ctx.cwd, started, error, 'TOPIC_SAMPLE_FAILED'));
+      }
       const failed = run.code !== 0 || run.timedOut || run.cancelled;
       return text(
         result(ctx.cwd, started, {

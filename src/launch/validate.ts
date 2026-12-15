@@ -1,3 +1,4 @@
+import { dirname, resolve } from 'node:path';
 import type { LaunchAnalysis } from './analyze.ts';
 
 export interface LaunchValidation {
@@ -12,11 +13,7 @@ export function validateLaunch(
 ): LaunchValidation {
   const existing = new Set(existingFiles);
   const missingFiles = analysis.includes
-    .map(
-      (include) =>
-        new URL(include, `file://${analysis.path.substring(0, analysis.path.lastIndexOf('/') + 1)}`)
-          .pathname,
-    )
+    .map((include) => resolve(dirname(analysis.path), include))
     .filter((path) => !existing.has(path));
   const warnings = [...analysis.warnings];
   if (!analysis.nodes.length && !warnings.some((warning) => /node/i.test(warning)))

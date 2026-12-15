@@ -123,7 +123,7 @@ export function registerPackageTools(pi: ExtensionAPI): void {
           readDependencySources(pkg.path),
           readFile(join(pkg.path, 'CMakeLists.txt'), 'utf8').catch(() => ''),
         ]);
-        const data = planDependencies({ packageXml, source, build });
+        const data = planDependencies({ packageName: pkg.name, packageXml, source, build });
         return text(
           result(ctx.cwd, started, {
             ok: data.missing.length === 0,

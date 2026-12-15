@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { riskForTopic } from '../src/core/safety.ts';
+import { isHighRiskTopic } from '../src/core/safety.ts';
 import { qosCompatibility } from '../src/runtime/qos.ts';
 import { runCommand } from '../src/core/runner.ts';
 
 test('namespaced cmd_vel topics are treated as actuation', () => {
-  assert.equal(riskForTopic('/robot/base/cmd_vel'), 'actuation');
-  assert.equal(riskForTopic('/telemetry/cmd_velocity'), 'read');
+  assert.equal(isHighRiskTopic('/robot/base/cmd_vel'), true);
+  assert.equal(isHighRiskTopic('/telemetry/cmd_velocity'), false);
 });
 
 test('QoS compatibility only flags actual requested/offered incompatibilities', () => {

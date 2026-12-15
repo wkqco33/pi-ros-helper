@@ -4,8 +4,10 @@ import { dirname, resolve } from 'node:path';
 import { stat } from 'node:fs/promises';
 import { failure, result } from '../core/result.ts';
 import { runRosCommand } from '../core/ros-runner.ts';
+import { assertRosStarted } from '../core/ros-missing.ts';
 import { analyzeLaunch } from '../launch/analyze.ts';
 import { validateLaunch } from '../launch/validate.ts';
+import { runtimeFailure } from './errors.ts';
 import { tailOutput, text } from './common.ts';
 
 export function registerLaunchTools(pi: ExtensionAPI): void {
@@ -39,6 +41,15 @@ export function registerLaunchTools(pi: ExtensionAPI): void {
         timeoutMs: 15000,
         maxBytes: 50_000,
       });
+      try {
+        assertRosStarted(run);
+      } catch (error) {
+        return text(
+          runtimeFailure(ctx.cwd, started, error, 'LAUNCH_PREVIEW_FAILED', {
+            commands: [command],
+          }),
+        );
+      }
       const failed = run.code !== 0 || run.timedOut || run.cancelled;
       return text(
         result(ctx.cwd, started, {
@@ -120,10 +131,11 @@ export function registerLaunchTools(pi: ExtensionAPI): void {
     async execute(_id, params, _signal, _update, ctx) {
       const started = Date.now();
       try {
-        const analysis = await analyzeLaunch(params.path);
-        const existingFiles = [params.path];
+        const launchPath = resolve(ctx.cwd, params.path);
+        const analysis = await analyzeLaunch(launchPath);
+        const existingFiles = [launchPath];
         for (const include of analysis.includes) {
-          const candidate = resolve(dirname(params.path), include);
+          const candidate = resolve(dirname(analysis.path), include);
           try {
             if ((await stat(candidate)).isFile()) existingFiles.push(candidate);
           } catch {
@@ -255,6 +267,13 @@ export function registerLaunchTools(pi: ExtensionAPI): void {
         timeoutMs: timeoutSeconds * 1000,
         maxBytes: 100_000,
       });
+      try {
+        assertRosStarted(run);
+      } catch (error) {
+        return text(
+          runtimeFailure(ctx.cwd, started, error, 'LAUNCH_FAILED', { commands: [command] }),
+        );
+      }
       const failed = run.cancelled || (!run.timedOut && run.code !== 0);
       return text(
         result(ctx.cwd, started, {

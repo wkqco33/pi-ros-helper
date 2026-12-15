@@ -4,6 +4,32 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-15
+
+### Added
+
+- `ros_interface_show`의 취소·타임아웃을 `COMMAND_CANCELLED`/`COMMAND_TIMEOUT`으로 구분합니다.
+- QoS·TF·launch 검증과 no-ROS 오류 경로에 대한 fixture 테스트를 추가했습니다.
+
+### Changed
+
+- `ros_graph_assert`의 기본 `mode`를 문서 계약대로 `subset`으로 바꿨습니다.
+- 미리보기 도구(`ros_interface_scaffold_preview`, `ros_package_scaffold` 미리보기, `ros_package_scaffold_preview`, `ros_scaffold_preview`)는 아무것도 실행/기록하지 않으므로 `ok: false`와 `PREVIEW_ONLY` 경고를 반환합니다.
+- `classifyColconOutput`이 `--- stderr: <pkg>`/경로 문맥에서 `package`를 채우고, `planDependencies`가 `package.xml`의 `buildtool_depend`/`build_export_depend`를 인정하며 패키지 자신의 `find_package`를 무시합니다.
+- `runRosCommand`는 `ROS_DISTRO`만으로 소싱을 건너뛰지 않고 `PATH`의 `ros2` 가용성을 확인하며, `discoverSetupFiles`는 지정 distro의 setup 파일이 없으면 `/opt/ros`의 다른 distro로 폴백합니다.
+- `ros_scaffold_preview`는 식별자 형식의 노드 이름만 허용하고, ament_python 패키지 스캐폴드는 `setup.cfg`·`resource/<pkg>`·`package.xml` 설치 `data_files`를 포함합니다.
+- `src/tools/runtime-inspect.ts`를 파라미터/그래프/로그 registrar 모듈로 분리했습니다.
+- CI `ros-runtime` 잡이 ROS 컨테이너 안에서 `npm ci`와 `npm test`를 실행합니다.
+
+### Fixed
+
+- `ros_qos_check`가 Humble/Jazzy의 `History (Depth): KEEP_LAST (10)` 형식을 파싱해 history와 depth를 채웁니다.
+- `ros_launch_validate`가 상대 경로와 공백이 포함된 include를 `resolve(dirname(path), include)`로 일관되게 검증합니다.
+- `ros_bag_query`가 `metadata.yaml`에서 storage id를 추론하고(기본 `sqlite3`), 토픽/시간 필터를 적용해 `endNs` 이후에서 스캔을 중단합니다.
+- 상태 변경/토픽 샘플/bag/launch/colcon 실행 도구가 `ros2`/`colcon` 시작 실패 시 `ROS_NOT_INSTALLED`를 반환합니다.
+- `readTestResults`의 `packages` 선택자가 경로 탈출(`/`, `\\`, `..`, NUL)을 거부하고, staleness 검사가 `*_test`/`*_tests` 실행 파일을 인식합니다.
+- 사용되지 않던 `riskForTopic` export를 제거했습니다.
+
 ## [0.4.2] - 2026-12-09
 
 ### Fixed

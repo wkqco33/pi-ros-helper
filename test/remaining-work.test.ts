@@ -27,11 +27,22 @@ test('graph assertion reports missing and unexpected resources', () => {
   const report = assertGraph(
     { nodes: ['/gateway'], topics: ['/scan'], services: [] },
     { nodes: ['/gateway', '/extra'], topics: ['/scan', '/debug'], services: [] },
+    'exact',
   );
   assert.deepEqual(report.missing.nodes, []);
   assert.deepEqual(report.unexpected.nodes, ['/extra']);
   assert.deepEqual(report.unexpected.topics, ['/debug']);
   assert.equal(report.ok, false);
+});
+
+test('graph assertion defaults to subset mode and ignores unexpected resources', () => {
+  const report = assertGraph(
+    { nodes: ['/gateway'], topics: ['/scan'], services: [] },
+    { nodes: ['/gateway', '/extra'], topics: ['/scan', '/debug'], services: [] },
+  );
+  assert.equal(report.ok, true);
+  assert.deepEqual(report.unexpected.nodes, []);
+  assert.deepEqual(report.unexpected.topics, []);
 });
 
 test('completion evidence cannot claim success without executed build and test', () => {

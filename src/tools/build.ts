@@ -3,10 +3,12 @@ import { Type } from 'typebox';
 import { basename } from 'node:path';
 import { collectGitChanges } from '../core/git.ts';
 import { runRosCommand } from '../core/ros-runner.ts';
+import { assertRosStarted } from '../core/ros-missing.ts';
 import { failure, result } from '../core/result.ts';
 import { inspectWorkspace } from '../workspace/inspect.ts';
 import {
   classifyColconOutput,
+  isSafePackageName,
   readTestResults,
   summarizeBuildWarnings,
   summarizeTestResults,
@@ -14,6 +16,7 @@ import {
 import { diagnoseColconFailure } from '../build/failure.ts';
 import { ctestRegex, selectTests } from '../build/selection.ts';
 import { detectStaleTestArtifacts } from '../build/staleness.ts';
+import { runtimeFailure } from './errors.ts';
 import { tailOutput, text } from './common.ts';
 
 export function registerBuildTools(pi: ExtensionAPI): void {
@@ -130,6 +133,11 @@ export function registerBuildTools(pi: ExtensionAPI): void {
     }),
     async execute(_id, params, signal, _update, ctx) {
       const started = Date.now();
+      const invalidPackage = params.packages?.find((name) => !isSafePackageName(name));
+      if (invalidPackage)
+        return text(
+          failure(ctx.cwd, started, `Invalid package name: ${invalidPackage}`, 'INVALID_ARGUMENT'),
+        );
       // Run colcon where the workspace actually is, not in the session cwd.
       const workspace = await inspectWorkspace(params.path ?? ctx.cwd);
       if (!workspace.root)
@@ -160,6 +168,13 @@ export function registerBuildTools(pi: ExtensionAPI): void {
         signal,
         timeoutMs: (params.timeoutSeconds ?? 900) * 1000,
       });
+      try {
+        assertRosStarted(run);
+      } catch (error) {
+        return text(
+          runtimeFailure(ctx.cwd, started, error, 'TEST_FAILED', { commands: [command] }),
+        );
+      }
       const output = `${run.stdout}\n${run.stderr}`;
       const failures = classifyColconOutput(output);
       const testResults = await readTestResults(workspace.root, params.testTargets, {
@@ -326,6 +341,11 @@ export function registerBuildTools(pi: ExtensionAPI): void {
     }),
     async execute(_id, params, signal, _update, ctx) {
       const started = Date.now();
+      const invalidPackage = params.packages?.find((name) => !isSafePackageName(name));
+      if (invalidPackage)
+        return text(
+          failure(ctx.cwd, started, `Invalid package name: ${invalidPackage}`, 'INVALID_ARGUMENT'),
+        );
       // Run colcon where the workspace actually is, not in the session cwd.
       const workspace = await inspectWorkspace(params.path ?? ctx.cwd);
       if (!workspace.root)
@@ -356,6 +376,13 @@ export function registerBuildTools(pi: ExtensionAPI): void {
         signal,
         timeoutMs: (params.timeoutSeconds ?? 900) * 1000,
       });
+      try {
+        assertRosStarted(run);
+      } catch (error) {
+        return text(
+          runtimeFailure(ctx.cwd, started, error, 'BUILD_FAILED', { commands: [command] }),
+        );
+      }
       const output = `${run.stdout}\n${run.stderr}`.trim();
       const failed = run.cancelled || run.timedOut || run.code !== 0;
       const failures = classifyColconOutput(output);

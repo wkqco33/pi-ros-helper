@@ -38,7 +38,7 @@ jobs:
           path: pack.json
 
   ros-runtime:
-    name: ROS 2 ${{ matrix.distro }} smoke test
+    name: ROS 2 ${{ matrix.distro }} runtime tests
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -46,6 +46,27 @@ jobs:
         distro: [humble, jazzy]
     container: ros:${{ matrix.distro }}-ros-base
     steps:
+      - name: Install git
+        shell: bash
+        run: |
+          if ! command -v git >/dev/null 2>&1; then
+            apt-get update
+            apt-get install -y --no-install-recommends git ca-certificates
+          fi
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install JS dependencies
+        run: npm ci
+      - name: ROS runtime tests
+        shell: bash
+        run: |
+          source /opt/ros/${ROS_DISTRO}/setup.bash
+          npm test
       - name: ROS CLI smoke test
         shell: bash
         run: |

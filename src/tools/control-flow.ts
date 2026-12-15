@@ -1,5 +1,7 @@
 import { failure, result } from '../core/result.ts';
 import { runRosCommand } from '../core/ros-runner.ts';
+import { assertRosStarted } from '../core/ros-missing.ts';
+import { runtimeFailure } from './errors.ts';
 
 /** The slice of the pi tool context a confirmed control call needs. */
 export interface ControlContext {
@@ -78,6 +80,11 @@ export async function runControlFlow(
     timeoutMs: spec.timeoutMs,
     maxBytes: spec.maxBytes,
   });
+  try {
+    assertRosStarted(run);
+  } catch (error) {
+    return runtimeFailure(ctx.cwd, started, error, spec.failureCode, { commands: [command] });
+  }
   const ok = run.code === 0 && !run.timedOut && !run.cancelled;
   const code = run.cancelled
     ? 'COMMAND_CANCELLED'

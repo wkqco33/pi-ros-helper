@@ -59,12 +59,24 @@ const DIAGNOSTIC_LOCATION = /:\d+(?::\d+)?:\s*(?:fatal\s+)?error:/i;
 const WARNING_LINE = /^(.*?):(\d+):(\d+):\s*warning:\s*(.*)$/;
 const BARE_WARNING_LINE = /^\s*warning:\s*(.*)$/;
 
+const PACKAGE_MARKER = /^(?:---\s+(?:stderr|stdout):|(?:Starting|Finished)\s+(?:>>>|<<<))\s*(\S+)/;
+const PACKAGE_PATH = /(?:^|\/)(?:src|build|install)\/([^/\s:]+)\//;
+
+function packageFromLine(line: string): string | undefined {
+  const marker = PACKAGE_MARKER.exec(line);
+  if (marker) return marker[1];
+  return PACKAGE_PATH.exec(line)?.[1];
+}
+
 export function classifyColconOutput(output: string): ColconFailure[] {
   const failures: ColconFailure[] = [];
   const seen = new Set<string>();
+  let currentPackage: string | undefined;
   for (const raw of output.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line) continue;
+    const markerPackage = PACKAGE_MARKER.exec(line)?.[1];
+    if (markerPackage) currentPackage = markerPackage;
     let kind: ColconFailureKind | undefined;
     if (/EXPECT_(?:THAT|EQ|TRUE)|HasSubstr|ASSERT_(?:THAT|EQ|TRUE)/.test(line)) kind = 'test';
     else if (
@@ -88,7 +100,12 @@ export function classifyColconOutput(output: string): ColconFailure[] {
       kind = 'test';
     if (!kind || seen.has(line)) continue;
     seen.add(line);
-    failures.push({ kind, message: line, line });
+    failures.push({
+      package: currentPackage ?? packageFromLine(line),
+      kind,
+      message: line,
+      line,
+    });
   }
   const priority: Record<ColconFailureKind, number> = {
     compiler: 0,
@@ -290,6 +307,11 @@ async function collectXml(
   }
 }
 
+/** Reject package selectors that would escape `build/<package>`. */
+export function isSafePackageName(name: string): boolean {
+  return name.length > 0 && !/[\\/\0]/.test(name) && !name.includes('..');
+}
+
 export async function readTestResults(
   workspace: string,
   targets?: string[],
@@ -297,7 +319,12 @@ export async function readTestResults(
 ): Promise<TestResult[]> {
   const output: TestResult[] = [];
   const build = join(workspace, 'build');
-  const roots = scope.packages?.length ? scope.packages.map((pkg) => join(build, pkg)) : [build];
+  const roots = scope.packages?.length
+    ? scope.packages.map((pkg) => {
+        if (!isSafePackageName(pkg)) throw new Error(`Invalid package name: ${pkg}`);
+        return join(build, pkg);
+      })
+    : [build];
   for (const root of roots) await collectXml(root, output, targets, scope.since);
   return output;
 }

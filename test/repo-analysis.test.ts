@@ -2,15 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { inspectWorkspace } from '../src/workspace/inspect.ts';
 import { findWorkspace } from '../src/environment/discovery.ts';
 import { analyzePackage, resolvePackage } from '../src/package/analyze.ts';
 import { analyzeLaunch } from '../src/launch/analyze.ts';
 import { validateLaunch } from '../src/launch/validate.ts';
 import { scaffold } from '../src/generate/scaffold.ts';
+import { packageScaffold } from '../src/generate/package.ts';
 import { interfaceScaffold } from '../src/generate/interface.ts';
-import { isHighRiskTopic, riskForTopic } from '../src/core/safety.ts';
+import { isHighRiskTopic } from '../src/core/safety.ts';
 import { result } from '../src/core/result.ts';
 import { analyzeLog, classifyLogLine } from '../src/runtime/logs.ts';
 
@@ -217,6 +218,40 @@ test('a nested include that exists resolves relative to the launch file', async 
   );
 });
 
+test('launch validation resolves relative launch paths against the current directory', () => {
+  const relativePath = 'src/pkg/launch/demo.launch.py';
+  const include = 'included.launch.py';
+  const expected = resolve('src/pkg/launch', include);
+  const report = validateLaunch(
+    {
+      path: relativePath,
+      format: 'python',
+      nodes: ['demo'],
+      includes: [include],
+      arguments: [],
+      remappings: [],
+      warnings: [],
+    },
+    [expected],
+  );
+  assert.deepEqual(report.missingFiles, []);
+  assert.equal(report.ok, true);
+  const spaces = 'dir with spaces/demo.launch.py';
+  const spaced = validateLaunch(
+    {
+      path: spaces,
+      format: 'python',
+      nodes: ['demo'],
+      includes: ['my include.launch.py'],
+      arguments: [],
+      remappings: [],
+      warnings: [],
+    },
+    [resolve('dir with spaces', 'my include.launch.py')],
+  );
+  assert.deepEqual(spaced.missingFiles, []);
+});
+
 test('publisher and subscriber scaffolds emit distinct ROS 2 code', () => {
   const cppPublisher = scaffold({ name: 'telemetry_pub', language: 'cpp', kind: 'publisher' });
   const cppSubscriber = scaffold({ name: 'telemetry_sub', language: 'cpp', kind: 'subscriber' });
@@ -246,8 +281,8 @@ test('publisher and subscriber scaffolds emit distinct ROS 2 code', () => {
 });
 
 test('risk classification separates read-only from actuation topics', () => {
-  assert.equal(riskForTopic('/cmd_vel'), 'actuation');
-  assert.equal(riskForTopic('/scan'), 'read');
+  assert.equal(isHighRiskTopic('/cmd_vel'), true);
+  assert.equal(isHighRiskTopic('/scan'), false);
   assert.equal(isHighRiskTopic('/scan'), false);
 });
 
@@ -324,6 +359,31 @@ test('analyzeLog surfaces failing test names separately from generic errors', as
       );
     },
   );
+});
+
+test('node scaffold rejects identifiers that are not valid class names', () => {
+  assert.throws(() => scaffold({ name: 'my-node', language: 'python', kind: 'node' }));
+  assert.throws(() => scaffold({ name: '1node', language: 'cpp', kind: 'node' }));
+  assert.ok(scaffold({ name: 'telemetry_node', language: 'cpp', kind: 'node' }).files);
+});
+
+test('ament_python package scaffold includes setup.cfg, package.xml install data, and resource marker', () => {
+  const generated = packageScaffold({
+    packageName: 'demo_pkg',
+    nodeName: 'demo_node',
+    language: 'python',
+  });
+  assert.match(generated.files['demo_pkg/setup.cfg'] ?? '', /script_dir=\$base\/lib\/demo_pkg/);
+  assert.match(
+    generated.files['demo_pkg/setup.cfg'] ?? '',
+    /install_scripts=\$base\/lib\/demo_pkg/,
+  );
+  assert.equal(generated.files['demo_pkg/resource/demo_pkg'], '');
+  assert.match(
+    generated.files['demo_pkg/setup.py'] ?? '',
+    /share\/ament_index\/resource_index\/packages/,
+  );
+  assert.match(generated.files['demo_pkg/setup.py'] ?? '', /'package\.xml'/);
 });
 
 test('node scaffold declares a parameter and drives a timer', () => {

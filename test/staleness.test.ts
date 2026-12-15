@@ -89,6 +89,22 @@ test('non executable test_* files are not treated as binaries', async () => {
   );
 });
 
+test('*_test and *_tests executables are treated as compiled test binaries', async () => {
+  for (const binary of ['demo_test', 'demo_tests']) {
+    await withFixture(
+      {
+        [`build/demo_pkg/${binary}`]: { mtime: EARLY, executable: true },
+        'test/unit/demo_test.cpp': LATE,
+      },
+      async (dir) => {
+        const result = await detectStaleTestArtifacts(dir);
+        assert.ok(result, `${binary} should be detected as a test binary`);
+        assert.match(result.newestBinary.path, new RegExp(`${binary}$`));
+      },
+    );
+  }
+});
+
 test('a freshly built test binary is not reported as stale', async () => {
   await withFixture(
     {

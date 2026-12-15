@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import register from '../extensions/index.ts';
-import { isHighRiskTopic, riskForTopic } from '../src/core/safety.ts';
+import { isHighRiskTopic } from '../src/core/safety.ts';
 
 interface Tool {
   name: string;
@@ -58,7 +58,7 @@ test('actuation topics are classified as actuation', () => {
     '/gripper/command',
     '/forward_position_controller/commands',
   ]) {
-    assert.equal(riskForTopic(topic), 'actuation', topic);
+    assert.equal(isHighRiskTopic(topic), true, topic);
   }
 });
 

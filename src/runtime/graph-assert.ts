@@ -36,7 +36,7 @@ export type AssertMode = 'subset' | 'exact';
 export function assertGraph(
   expected: GraphShape,
   actual: GraphShape,
-  mode: AssertMode = 'exact',
+  mode: AssertMode = 'subset',
 ): GraphAssertion {
   const missing = {
     nodes: difference(expected.nodes, actual.nodes),

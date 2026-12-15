@@ -1,5 +1,6 @@
+import { constants } from 'node:fs';
 import { access, readdir, stat } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { delimiter, dirname, join, resolve } from 'node:path';
 import { runCommand, runSourcedCommand } from '../core/runner.ts';
 
 export interface RosEnvironment {
@@ -61,33 +62,55 @@ export async function findWorkspace(start: string): Promise<string | undefined> 
 
 const KNOWN_DISTRO_ORDER = ['jazzy', 'humble', 'iron', 'rolling', 'kilted'];
 
+/** True when `ros2` is already executable from the current PATH. */
+export async function ros2OnPath(): Promise<boolean> {
+  for (const directory of (process.env.PATH ?? '').split(delimiter)) {
+    if (!directory) continue;
+    try {
+      await access(join(directory, 'ros2'), constants.X_OK);
+      return true;
+    } catch {
+      // Try the next PATH entry.
+    }
+  }
+  return false;
+}
+
+async function findInstalledDistroSetup(): Promise<string | undefined> {
+  if (!(await isDirectory('/opt/ros'))) return undefined;
+  try {
+    const entries = await readdir('/opt/ros');
+    const sorted = [...entries].sort((a, b) => {
+      const ia = KNOWN_DISTRO_ORDER.indexOf(a);
+      const ib = KNOWN_DISTRO_ORDER.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return a.localeCompare(b);
+    });
+    for (const distro of sorted) {
+      const candidate = `/opt/ros/${distro}/setup.bash`;
+      if (await exists(candidate)) return candidate;
+    }
+  } catch {
+    // Ignore unreadable /opt/ros directory.
+  }
+  return undefined;
+}
+
 export async function discoverSetupFiles(cwd: string): Promise<string[]> {
   const env = process.env;
   const setupFiles: string[] = [];
   if (env.ROS_DISTRO) {
     const distroSetup = `/opt/ros/${env.ROS_DISTRO}/setup.bash`;
     if (await exists(distroSetup)) setupFiles.push(distroSetup);
-  } else if (await isDirectory('/opt/ros')) {
-    try {
-      const entries = await readdir('/opt/ros');
-      const sorted = [...entries].sort((a, b) => {
-        const ia = KNOWN_DISTRO_ORDER.indexOf(a);
-        const ib = KNOWN_DISTRO_ORDER.indexOf(b);
-        if (ia !== -1 && ib !== -1) return ia - ib;
-        if (ia !== -1) return -1;
-        if (ib !== -1) return 1;
-        return a.localeCompare(b);
-      });
-      for (const distro of sorted) {
-        const candidate = `/opt/ros/${distro}/setup.bash`;
-        if (await exists(candidate)) {
-          setupFiles.push(candidate);
-          break;
-        }
-      }
-    } catch {
-      // Ignore unreadable /opt/ros directory.
+    else {
+      const fallback = await findInstalledDistroSetup();
+      if (fallback) setupFiles.push(fallback);
     }
+  } else {
+    const fallback = await findInstalledDistroSetup();
+    if (fallback) setupFiles.push(fallback);
   }
   if (env.AMENT_PREFIX_PATH) {
     for (const prefix of env.AMENT_PREFIX_PATH.split(':')) {
@@ -115,7 +138,7 @@ export async function detectEnvironment(cwd: string): Promise<RosEnvironment> {
   const env = process.env;
   const setupFiles = await discoverSetupFiles(cwd);
   const workspace = await findWorkspace(cwd);
-  const sourcedInSession = Boolean(env.ROS_DISTRO);
+  const sourcedInSession = Boolean(env.ROS_DISTRO) && (await ros2OnPath());
   const probe = (executable: string, args: string[]) =>
     sourcedInSession || setupFiles.length === 0
       ? runCommand(executable, args, { cwd, timeoutMs: 3000, maxBytes: 2048 })
@@ -129,7 +152,9 @@ export async function detectEnvironment(cwd: string): Promise<RosEnvironment> {
   const warnings: string[] = [];
   if (autoSourced) {
     warnings.push(
-      'ROS_DISTRO is not set in the current shell; auto-sourcing discovered ROS 2 setup files.',
+      env.ROS_DISTRO
+        ? 'ROS_DISTRO is set but ros2 is not on PATH; auto-sourcing discovered ROS 2 setup files.'
+        : 'ROS_DISTRO is not set in the current shell; auto-sourcing discovered ROS 2 setup files.',
     );
   } else if (!env.ROS_DISTRO) {
     warnings.push(

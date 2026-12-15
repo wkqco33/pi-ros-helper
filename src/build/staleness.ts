@@ -47,7 +47,9 @@ function isSourceFile(name: string): boolean {
 }
 
 function isTestBinary(name: string): boolean {
-  return name.startsWith('test_') && !name.endsWith('.xml');
+  return (
+    name.startsWith('test_') || name.endsWith('_test') || name.endsWith('_tests')
+  ) && !name.endsWith('.xml');
 }
 
 function isExecutable(mode: number): boolean {

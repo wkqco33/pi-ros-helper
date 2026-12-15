@@ -4,13 +4,20 @@ import { Type } from 'typebox';
 import { collectGitChanges } from '../core/git.ts';
 import { failure, result } from '../core/result.ts';
 import { runRosCommand } from '../core/ros-runner.ts';
+import { assertRosStarted } from '../core/ros-missing.ts';
 import { inspectWorkspace } from '../workspace/inspect.ts';
-import { classifyColconOutput, readTestResults, summarizeTestResults } from '../build/colcon.ts';
+import {
+  classifyColconOutput,
+  isSafePackageName,
+  readTestResults,
+  summarizeTestResults,
+} from '../build/colcon.ts';
 import { ctestRegex } from '../build/selection.ts';
 import { detectStaleTestArtifacts } from '../build/staleness.ts';
 import { checkTdd } from '../validation/tdd.ts';
 import { buildCompletionEvidence } from '../validation/evidence.ts';
 import { summarizeValidation } from '../validation/bundle.ts';
+import { runtimeFailure } from './errors.ts';
 import { tailOutput, text } from './common.ts';
 
 export function registerValidationTools(pi: ExtensionAPI): void {
@@ -158,6 +165,11 @@ export function registerValidationTools(pi: ExtensionAPI): void {
     }),
     async execute(_id, params, signal, _update, ctx) {
       const started = Date.now();
+      const invalidPackage = params.packages?.find((name) => !isSafePackageName(name));
+      if (invalidPackage)
+        return text(
+          failure(ctx.cwd, started, `Invalid package name: ${invalidPackage}`, 'INVALID_ARGUMENT'),
+        );
       // Run colcon where the workspace actually is, not in the session cwd.
       const workspace = await inspectWorkspace(params.path ?? ctx.cwd);
       if (!workspace.root)
@@ -205,6 +217,15 @@ export function registerValidationTools(pi: ExtensionAPI): void {
         signal,
         timeoutMs,
       });
+      try {
+        assertRosStarted(buildRun);
+      } catch (error) {
+        return text(
+          runtimeFailure(ctx.cwd, started, error, 'VALIDATION_FAILED', {
+            commands: [buildCommand, testCommand],
+          }),
+        );
+      }
       const buildOutput = `${buildRun.stdout}\n${buildRun.stderr}`.trim();
       const buildFailures = classifyColconOutput(buildOutput);
       const buildOk = !buildRun.cancelled && !buildRun.timedOut && buildRun.code === 0;
@@ -215,6 +236,7 @@ export function registerValidationTools(pi: ExtensionAPI): void {
         timedOut: false,
         cancelled: false,
         truncated: false,
+        durationMs: 0,
       };
       let testResults: Awaited<ReturnType<typeof readTestResults>> = [];
       if (buildOk) {
@@ -223,6 +245,15 @@ export function registerValidationTools(pi: ExtensionAPI): void {
           signal,
           timeoutMs,
         });
+        try {
+          assertRosStarted(testRun);
+        } catch (error) {
+          return text(
+            runtimeFailure(ctx.cwd, started, error, 'VALIDATION_FAILED', {
+              commands: [buildCommand, testCommand],
+            }),
+          );
+        }
         testResults = await readTestResults(workspace.root, params.testTargets, {
           packages: params.packages,
           since: started,

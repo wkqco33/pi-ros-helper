@@ -27,7 +27,7 @@ export function registerGenerateTools(pi: ExtensionAPI): void {
         const data = interfaceScaffold(params);
         return text(
           result(ctx.cwd, started, {
-            ok: true,
+            ok: false,
             summary: `Generated a ${params.kind} interface preview for ${params.name}.`,
             data,
             evidence: [
@@ -37,7 +37,7 @@ export function registerGenerateTools(pi: ExtensionAPI): void {
               {
                 code: 'PREVIEW_ONLY',
                 message: 'No interface files were written and package files were not modified.',
-                severity: 'info' as const,
+                severity: 'warning' as const,
               },
             ],
             errors: [],
@@ -90,7 +90,7 @@ export function registerGenerateTools(pi: ExtensionAPI): void {
         if (!params.execute)
           return text(
             result(ctx.cwd, started, {
-              ok: true,
+              ok: false,
               summary: `Scaffold preview contains ${files.length} file(s); nothing was written.`,
               data: generated,
               evidence: [
@@ -180,12 +180,16 @@ export function registerGenerateTools(pi: ExtensionAPI): void {
       const data = packageScaffold(params);
       return text(
         result(ctx.cwd, started, {
-          ok: true,
+          ok: false,
           summary: `Generated a ${params.language} ROS 2 package preview.`,
           data,
           evidence: [{ kind: 'package_scaffold_preview', packageName: params.packageName }],
           warnings: [
-            { code: 'PREVIEW_ONLY', message: 'No files were written.', severity: 'info' as const },
+            {
+              code: 'PREVIEW_ONLY',
+              message: 'No files were written.',
+              severity: 'warning' as const,
+            },
           ],
           errors: [],
           suggestions: [],
@@ -214,12 +218,16 @@ export function registerGenerateTools(pi: ExtensionAPI): void {
       const data = scaffold(params);
       return text(
         result(ctx.cwd, started, {
-          ok: true,
+          ok: false,
           summary: `Generated an in-memory ${params.language} ${params.kind} scaffold.`,
           data,
           evidence: [{ kind: 'scaffold_preview', name: params.name }],
           warnings: [
-            { code: 'PREVIEW_ONLY', message: 'No files were written.', severity: 'info' as const },
+            {
+              code: 'PREVIEW_ONLY',
+              message: 'No files were written.',
+              severity: 'warning' as const,
+            },
           ],
           errors: [],
           suggestions: [],

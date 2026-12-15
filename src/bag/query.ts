@@ -1,5 +1,5 @@
 import { runRosCommand } from '../core/ros-runner.ts';
-import { RosUnavailableError } from '../core/ros-missing.ts';
+import { assertRosStarted, RosUnavailableError } from '../core/ros-missing.ts';
 
 export interface BagQuery {
   bagPath: string;
@@ -23,6 +23,7 @@ export async function queryBag(
     maxBytes: 100_000,
     stdin: JSON.stringify(query),
   });
+  assertRosStarted(run);
   if (run.code !== 0) {
     try {
       const err = JSON.parse(run.stderr) as { code?: string; error?: string };

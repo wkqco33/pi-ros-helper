@@ -37,18 +37,27 @@ export interface QosReport {
   notes: string[];
 }
 
+function endpointQos(block: string): EndpointQos {
+  // Humble/Jazzy print `History (Depth): KEEP_LAST (10)`; older output used
+  // separate `History:` and `Depth:` lines, so accept both layouts.
+  const combined = block.match(/History\s*\(Depth\):\s*(\S+)\s*\((\d+)\)/i);
+  const history = combined?.[1] ?? block.match(/History:\s*([^\n]+)/)?.[1]?.trim();
+  const depthText = combined?.[2] ?? block.match(/Depth:\s*(\d+)/)?.[1];
+  return {
+    node: block.match(/^\s*([^\n]+)\n\s*Node namespace:/)?.[1]?.trim(),
+    reliability: block.match(/Reliability:\s*([^\n]+)/)?.[1]?.trim(),
+    durability: block.match(/Durability:\s*([^\n]+)/)?.[1]?.trim(),
+    history,
+    depth: Number(depthText ?? 0) || undefined,
+  };
+}
+
 function endpointBlocks(raw: string, heading: string): EndpointQos[] {
   const section = raw.split(heading)[1]?.split(/\n\s*(?:Publisher|Subscription) count:/)[0] ?? '';
   return section
     .split(/\n\s*Node name:/)
     .slice(1)
-    .map((block) => ({
-      node: block.match(/^\s*([^\n]+)\n\s*Node namespace:/)?.[1]?.trim(),
-      reliability: block.match(/Reliability:\s*([^\n]+)/)?.[1]?.trim(),
-      durability: block.match(/Durability:\s*([^\n]+)/)?.[1]?.trim(),
-      history: block.match(/History:\s*([^\n]+)/)?.[1]?.trim(),
-      depth: Number(block.match(/Depth:\s*(\d+)/)?.[1] ?? 0) || undefined,
-    }));
+    .map(endpointQos);
 }
 
 export async function inspectQos(

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { runRosCommand } from '../src/core/ros-runner.ts';
-import { detectEnvironment } from '../src/environment/discovery.ts';
+import { detectEnvironment, discoverSetupFiles } from '../src/environment/discovery.ts';
 
 const probe = await runRosCommand('ros2', ['--help'], {
   cwd: process.cwd(),
@@ -38,3 +39,16 @@ runtimeTest(
     }
   },
 );
+
+test('discoverSetupFiles falls back to an installed distro when ROS_DISTRO is stale', async () => {
+  if (!existsSync('/opt/ros')) return;
+  const previous = process.env.ROS_DISTRO;
+  process.env.ROS_DISTRO = '__pi_missing_distro__';
+  try {
+    const files = await discoverSetupFiles(process.cwd());
+    assert.ok(files.some((file) => /^\/opt\/ros\/[^/]+\/setup\.bash$/.test(file)));
+  } finally {
+    if (previous === undefined) delete process.env.ROS_DISTRO;
+    else process.env.ROS_DISTRO = previous;
+  }
+});

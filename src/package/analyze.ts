@@ -9,6 +9,16 @@ export interface PackageAnalysis {
   warnings: { code: string; message: string; path?: string }[];
 }
 
+/** Every package.xml tag that declares a dependency, shared with dependency planning. */
+export const DEPENDENCY_TAGS = [
+  'depend',
+  'build_depend',
+  'build_export_depend',
+  'buildtool_depend',
+  'exec_depend',
+  'test_depend',
+];
+
 function tags(xml: string, names: string[]): string[] {
   const values: string[] = [];
   for (const name of names) {
@@ -65,13 +75,7 @@ export async function resolvePackage(
 export async function analyzePackage(pkg: PackageInfo): Promise<PackageAnalysis> {
   const xmlPath = join(pkg.path, 'package.xml');
   const xml = await readFile(xmlPath, 'utf8');
-  const declaredDependencies = tags(xml, [
-    'depend',
-    'build_depend',
-    'buildtool_depend',
-    'exec_depend',
-    'test_depend',
-  ]);
+  const declaredDependencies = tags(xml, DEPENDENCY_TAGS);
   const files = await Promise.all(
     ['CMakeLists.txt', 'setup.py', 'setup.cfg', 'pyproject.toml'].map(async (name) => {
       try {

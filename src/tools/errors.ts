@@ -1,3 +1,4 @@
+import type { ResultInput } from 'pi-helper-core';
 import { failure } from '../core/result.ts';
 import { RosUnavailableError } from '../core/ros-missing.ts';
 
@@ -7,9 +8,11 @@ export function runtimeFailure(
   startedAt: number,
   error: unknown,
   fallbackCode: string,
+  details: Partial<ResultInput> = {},
 ) {
   if (error instanceof RosUnavailableError)
     return failure(cwd, startedAt, error.message, 'ROS_NOT_INSTALLED', {
+      ...details,
       suggestions: [
         {
           message:
@@ -23,5 +26,6 @@ export function runtimeFailure(
     startedAt,
     error instanceof Error ? error.message : String(error),
     fallbackCode,
+    details,
   );
 }

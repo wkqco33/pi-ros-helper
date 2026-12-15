@@ -1,4 +1,5 @@
 import { runRosCommand } from '../core/ros-runner.ts';
+import { assertRosStarted } from '../core/ros-missing.ts';
 
 export interface BagInfo {
   path: string;
@@ -56,6 +57,7 @@ export async function inspectBag(
     timeoutMs: 15000,
     maxBytes: 50_000,
   });
+  assertRosStarted(run);
   if (run.code !== 0) throw new Error(run.stderr || `Unable to inspect bag ${path}`);
   return parseBagInfo(path, run.stdout);
 }

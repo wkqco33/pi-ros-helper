@@ -8,6 +8,11 @@ function className(name: string): string {
   return name.replace(/(^|[_-])(\w)/g, (_, _a: string, c: string) => c.toUpperCase());
 }
 
+function validateIdentifier(name: string): void {
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name))
+    throw new Error('name must be a valid identifier using letters, digits, and underscores');
+}
+
 function cppPublisher(name: string, type: string): string {
   return [
     '#include <chrono>',
@@ -199,6 +204,7 @@ function pythonNode(name: string, type: string): string {
 }
 
 export function scaffold(input: ScaffoldInput) {
+  validateIdentifier(input.name);
   const type = className(input.name);
   if (input.language === 'python') {
     const content =

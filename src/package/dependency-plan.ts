@@ -1,3 +1,5 @@
+import { DEPENDENCY_TAGS } from './analyze.ts';
+
 export interface DependencyPlan {
   referenced: string[];
   declared: string[];
@@ -28,12 +30,9 @@ export function planDependencies(input: {
   source: string;
   build: string;
 }): DependencyPlan {
+  const tagPattern = new RegExp(`<(?:${DEPENDENCY_TAGS.join('|')})[^>]*>\\s*([^<]+)\\s*</`, 'g');
   const declared = unique(
-    [
-      ...input.packageXml.matchAll(
-        /<(?:depend|build_depend|exec_depend|test_depend)>\s*([^<]+)\s*<\//g,
-      ),
-    ].map((match) => match[1]!.trim()),
+    [...input.packageXml.matchAll(tagPattern)].map((match) => match[1]!.trim()),
   );
   const includes = [...input.source.matchAll(/#include\s*[<"]([A-Za-z0-9_]+)\//g)]
     .map((match) => ROS_HEADER_PACKAGE[match[1]!])
